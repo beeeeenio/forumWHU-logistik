@@ -27,7 +27,6 @@ export async function GET(req: NextRequest) {
     nonce,
     codeChallenge: pkceChallenge(verifier),
     codeChallengeMethod: "S256",
-    prompt: "select_account",
   });
   const res = NextResponse.redirect(url);
   res.cookies.set(LOGIN_FLOW_COOKIE, state, loginFlowCookieOptions());
