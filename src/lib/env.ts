@@ -1,5 +1,6 @@
 import "server-only";
 import { z } from "zod";
+import { hubConfigFrom, type HubConfig } from "@/integrations/hub/client";
 
 // Alle Einstellungen aus der Umgebung (.env bzw. Compose), nie aus dem Code.
 const schema = z.object({
@@ -17,6 +18,11 @@ const schema = z.object({
   MICROSOFT_REDIRECT_URI: z.string().url().optional(),
   /** Eingehender Webhook (Teams Workflows / Slack) für Warnungen. Leer = keine Benachrichtigung. */
   NOTIFY_WEBHOOK_URL: z.string().url().refine((u) => u.startsWith("https://"), "NOTIFY_WEBHOOK_URL muss https sein").optional().or(z.literal("").transform(() => undefined)),
+  /** forumWHU-Hub: Zugang und Rolle zentral. Aktiv nur mit HUB_ACCESS_ENABLED=true und allen drei Werten (siehe docs/HUB_ANBINDUNG.md). */
+  HUB_ACCESS_ENABLED: z.enum(["true", "false"]).default("false"),
+  HUB_URL: z.string().url().optional().or(z.literal("").transform(() => undefined)),
+  HUB_TOOL_KEY: z.string().optional().or(z.literal("").transform(() => undefined)),
+  HUB_API_KEY: z.string().optional().or(z.literal("").transform(() => undefined)),
   /** Geheimnis für POST /api/cron/alerts (Cron auf dem Server). Mindestens 24 Zeichen. */
   CRON_SECRET: z.string().min(24).optional().or(z.literal("").transform(() => undefined)),
 });
@@ -35,6 +41,7 @@ export function env(): Env {
     if (e.NODE_ENV === "production" && e.AUTH_MODE !== "microsoft") throw new Error("AUTH_MODE=development ist in Produktion verboten.");
     if (e.NODE_ENV === "production" && !e.TRUST_PROXY) throw new Error("TRUST_PROXY=true ist in Produktion nötig (hinter dem Caddy), sonst teilen sich alle Anfragen ein gemeinsames Rate-Limit.");
     if (e.NODE_ENV === "production" && /dev-only|change-me|placeholder/i.test(e.SESSION_SECRET)) throw new Error("SESSION_SECRET ist ein Platzhalter – bitte ein eigenes Geheimnis setzen.");
+    if (e.NODE_ENV === "production" && e.HUB_ACCESS_ENABLED === "true" && e.HUB_URL && !e.HUB_URL.startsWith("https://")) throw new Error("HUB_URL muss in Produktion https sein.");
     cached = e;
   }
   return cached;
@@ -44,4 +51,9 @@ export function env(): Env {
 export function devLoginEnabled(): boolean {
   const e = env();
   return e.AUTH_MODE === "development" && e.NODE_ENV !== "production";
+}
+
+/** Hub-Anbindung, falls vollständig aktiviert; sonst null (Verhalten wie bisher). */
+export function hubConfig(): HubConfig | null {
+  return hubConfigFrom(env() as unknown as Record<string, string | undefined>);
 }

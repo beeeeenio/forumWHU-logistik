@@ -5,6 +5,8 @@ export const LOGIN_ERRORS: Record<string, string> = {
   wrong_tenant: "Bitte mit deinem forumWHU-Konto anmelden (anderes Verzeichnis).",
   identity_mismatch: "Dieses Microsoft-Konto passt nicht zum eingetragenen Zugang. Bitte an die Administration wenden.",
   no_email: "Microsoft hat keine E-Mail-Adresse geliefert. Bitte an die Administration wenden.",
+  hub_denied: "Du hast keinen Zugang zu diesem Tool. Bitte beim forumWHU-Hub um Freischaltung bitten.",
+  hub_unavailable: "Hub nicht erreichbar. Bitte in einigen Minuten noch einmal versuchen.",
   expired: "Die Anmeldung ist abgelaufen. Bitte noch einmal starten.",
   consent_denied: "Die Anmeldung wurde abgebrochen.",
   invalid_request: "Die Anmeldung konnte nicht geprüft werden. Bitte noch einmal starten.",

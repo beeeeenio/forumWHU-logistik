@@ -3,16 +3,17 @@ import { prisma } from "@/db/prisma";
 import { loginCodeRequest, msalApp } from "@/integrations/microsoft/msal";
 import { clientIp } from "@/lib/client-ip";
 import { hashSecret, safeEqual } from "@/lib/crypto";
-import { env } from "@/lib/env";
+import { env, hubConfig } from "@/lib/env";
 import { rateLimit } from "@/lib/rate-limit";
 import { LOGIN_FLOW_COOKIE, createSession, loginFlowCookieOptions } from "@/lib/session";
 import { appUrl, safeReturnTo } from "@/lib/url";
 import { audit } from "@/services/audit";
 import { linkMicrosoftLogin } from "@/services/auth";
+import { linkMicrosoftLoginViaHub } from "@/services/hub-auth";
 
 /**
  * OIDC-Rückkehr: Cookie muss zum state passen (Login-CSRF), state ist einmalig und 10 Minuten gültig, danach Code-Tausch mit PKCE,
- * Prüfung von Nonce, Tenant (tid) und Objekt-ID (oid), dann linkMicrosoftLogin. Es wird nie ein Benutzer angelegt.
+ * Prüfung von Nonce, Tenant (tid) und Objekt-ID (oid), dann linkMicrosoftLogin. Ohne Hub wird nie ein Benutzer angelegt (mit Hub: siehe docs/HUB_ANBINDUNG.md).
  */
 export async function GET(req: NextRequest) {
   let attemptedEmail: string | null = null;
@@ -41,12 +42,15 @@ export async function GET(req: NextRequest) {
     if (!claims.tid || claims.tid.toLowerCase() !== env().MICROSOFT_TENANT_ID!.toLowerCase()) return fail("wrong_tenant");
     if (!claims.oid) return fail("invalid_token");
     attemptedEmail = (claims.email ?? claims.preferred_username ?? result.account?.username ?? null)?.toLowerCase() ?? null;
-    const r = await linkMicrosoftLogin({
+    const who = {
       oid: claims.oid,
       tid: claims.tid,
       email: claims.email ?? claims.preferred_username ?? result.account?.username ?? null,
       displayName: claims.name ?? result.account?.name ?? null,
-    });
+    };
+    // Hub aktiv: Hub entscheidet über Zugang und Rolle (legt den Benutzer bei Bedarf an). Sonst wie bisher.
+    const hub = hubConfig();
+    const r = hub ? await linkMicrosoftLoginViaHub(hub, who) : await linkMicrosoftLogin(who);
     if (!r.ok) return fail(r.reason);
     await createSession(r.userId);
     await audit("auth.login", { userId: r.userId });

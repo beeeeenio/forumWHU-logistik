@@ -8,6 +8,7 @@ import { hashSecret, randomToken } from "./crypto";
 import { clientIp } from "./client-ip";
 import { env } from "./env";
 import { canWrite, isAdmin } from "./roles";
+import { resyncSessionUser } from "@/services/hub-auth";
 
 /**
  * Serverseitige Sitzungen: zufälliges 256-Bit-Token im HttpOnly-Cookie, in der DB nur sein HMAC.
@@ -51,11 +52,16 @@ export async function sessionFromToken(token: string | undefined | null): Promis
   if (!token) return null;
   const session = await prisma.session.findUnique({ where: { tokenHash: hashSecret(token) }, include: { user: true } });
   if (!session || session.expiresAt < new Date() || session.user.status !== "ACTIVE") return null;
+  let user = session.user;
   if (Date.now() - session.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
+    // Hub aktiv: Zugang und Rolle alle ~5 Minuten nachsynchronisieren (Hub nicht erreichbar = letzter Stand bleibt)
+    const synced = await resyncSessionUser(user).catch(() => user);
+    if (!synced) return null;
+    user = synced;
     const now = new Date();
     await prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: now, user: { update: { lastSeenAt: now } } } }).catch(() => undefined);
   }
-  return { sessionId: session.id, user: session.user };
+  return { sessionId: session.id, user };
 }
 
 export const getSessionUser = cache(async (): Promise<User | null> => (await sessionFromToken((await cookies()).get(SESSION_COOKIE)?.value))?.user ?? null);
