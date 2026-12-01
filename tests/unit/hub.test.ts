@@ -60,3 +60,22 @@ test("Nachsync: Zugang weg = sperren, Rolle anders = übernehmen, Hub weg = nich
 test("Schalter aus: keine Konfiguration, also kein Hub-Aufruf (altes Verhalten)", () => {
   assert.equal(hubConfigFrom({ HUB_ACCESS_ENABLED: "false", HUB_URL: "https://h", HUB_TOOL_KEY: "t", HUB_API_KEY: "k" }), null);
 });
+
+import { readFileSync } from "node:fs";
+import { HUB_MANAGED_MESSAGE, hubOrigin } from "../../src/integrations/hub/client.ts";
+
+test("Hub-Hinweis und Link: nur der Origin der Hub-Adresse", () => {
+  assert.equal(HUB_MANAGED_MESSAGE, "Personen und Rechte werden im Hub verwaltet.");
+  assert.equal(hubOrigin("https://hub.example/pfad?x=1"), "https://hub.example");
+  assert.equal(hubOrigin("kein url"), null);
+});
+
+test("Hub-Dienste nutzen die gesperrte Personenverwaltung nicht; diese ist gesperrt", () => {
+  const hubAuth = readFileSync(new URL("../../src/services/hub-auth.ts", import.meta.url), "utf8");
+  assert.ok(!/services\/users|from "\.\/users"/.test(hubAuth));
+  const users = readFileSync(new URL("../../src/services/users.ts", import.meta.url), "utf8");
+  for (const fn of ["createUser", "setRole", "setActive", "signOutEverywhere"]) {
+    const body = users.slice(users.indexOf(`export async function ${fn}`));
+    assert.ok(body.slice(0, 400).includes("hubBlock()"), fn);
+  }
+});

@@ -72,3 +72,10 @@ export function decideLogin(result: HubResult): LoginDecision {
   if (result.status === "granted") return { ok: true, role: result.role, email: result.email, displayName: result.displayName };
   return { ok: false, reason: result.status === "denied" ? "hub_denied" : "hub_unavailable" };
 }
+
+export const HUB_MANAGED_MESSAGE = "Personen und Rechte werden im Hub verwaltet.";
+
+/** Nur der Origin der Hub-Adresse (für den Link in der Oberfläche). */
+export function hubOrigin(url: string): string | null {
+  try { return new URL(url).origin; } catch { return null; }
+}

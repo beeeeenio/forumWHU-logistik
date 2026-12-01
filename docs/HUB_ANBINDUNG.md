@@ -18,7 +18,9 @@ Die Anbindung gilt nur, wenn `HUB_ACCESS_ENABLED=true` **und** `HUB_URL`, `HUB_T
 Die Hub-Rollenschlüssel sind exakt die lokalen Rollen: `ADMIN`, `MEMBER`, `VIEWER` (Enum `UserRole`). Unbekannte Rollen gelten als kein Zugang. Der Hub kennt nur Rollen, keine Einzelrechte.
 
 ## Personenverwaltung
-Die lokale Personenverwaltung bleibt vorhanden. Bei aktivem Schalter hat der Hub Vorrang: lokale Rollen- und Sperränderungen werden beim nächsten Login bzw. Nachsync überschrieben. Personen daher im Hub pflegen.
+Bei aktivem Schalter findet Personen-, Rollen- und Rechteverwaltung nur im Hub statt. Die Seite "Personen" zeigt nur den Hinweis "Personen und Rechte werden im Hub verwaltet" mit Link zum Hub (Origin von `HUB_URL`); Protokoll bleibt sichtbar. Serverseitig lehnen `createUser`, `setRole`, `setActive` und `signOutEverywhere` (src/services/users.ts) mit dieser Meldung ab und ändern nichts. Die Hub-Dienste (src/services/hub-auth.ts) nutzen sie nicht. Fachliche Einstellungen und Stammdaten bleiben unverändert. Schalter aus: altes Verhalten mit lokaler Personenverwaltung.
+
+**Risiko:** Entzieht der Hub allen Administratoren den Zugang, gibt es lokal keinen aktiven Administrator mehr und lokal lässt sich nichts reparieren. Abhilfe nur im Hub (mindestens eine Admin-Person dort absichern) oder durch Rückfall `HUB_ACCESS_ENABLED=false`. Ein Letzte-Admin-Schutz im Tool greift bei Hub-Entzug nicht.
 
 ## Rückfall
 `HUB_ACCESS_ENABLED=false` (oder eine Variable entfernen) und neu starten: Das Tool arbeitet wieder rein lokal, die zuletzt übernommenen Benutzer und Rollen bleiben bestehen.

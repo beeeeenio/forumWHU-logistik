@@ -1,6 +1,8 @@
 import { prisma } from "@/db/prisma";
 import { UserCreateForm, UserRow } from "@/components/user-forms";
 import { ROLE_LABEL } from "@/lib/roles";
+import { hubOrigin } from "@/integrations/hub/client";
+import { hubConfig } from "@/lib/env";
 import { requireAdminPage } from "@/lib/session";
 import { fmtDateTime } from "@/lib/time";
 
@@ -8,6 +10,20 @@ export const metadata = { title: "Personen" };
 
 export default async function AdminPage() {
   const me = await requireAdminPage();
+  const hub = hubConfig();
+  if (hub) {
+    const origin = hubOrigin(hub.url);
+    const events = await prisma.auditEvent.findMany({ orderBy: { createdAt: "desc" }, take: 25, include: { user: true } });
+    return (
+      <div className="page space-y-6">
+        <div><h1 className="h1">Personen</h1></div>
+        <div className="card p-4 text-sm"><p className="font-medium text-heading">Personen und Rechte werden im Hub verwaltet</p>
+          {origin && <p className="mt-2"><a href={origin} className="underline" target="_blank" rel="noopener noreferrer">Zum Hub</a></p>}</div>
+        <details className="card p-4"><summary className="font-medium text-heading">Protokoll (letzte 25 Ereignisse)</summary>
+          <ul className="mt-3 divide-y text-sm">{events.map((e) => <li key={e.id} className="flex flex-wrap justify-between gap-2 py-2"><span><code className="text-xs">{e.action}</code>{e.user ? ` · ${e.user.displayName}` : ""}</span><span className="text-muted-foreground">{fmtDateTime(e.createdAt)}</span></li>)}</ul></details>
+      </div>
+    );
+  }
   const [users, events] = await Promise.all([
     prisma.user.findMany({ orderBy: [{ status: "asc" }, { displayName: "asc" }] }),
     prisma.auditEvent.findMany({ orderBy: { createdAt: "desc" }, take: 25, include: { user: true } }),

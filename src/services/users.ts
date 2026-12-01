@@ -3,13 +3,20 @@ import { prisma } from "@/db/prisma";
 import type { Tx } from "@/db/prisma";
 import type { User } from "@/generated/prisma/client";
 import { canManageUser, isRole, type Role } from "@/lib/roles";
+import { HUB_MANAGED_MESSAGE } from "@/integrations/hub/client";
+import { hubConfig } from "@/lib/env";
 import { audit } from "./audit";
 
 export type Res = { ok: true } | { ok: false; error: string };
 
+/** Bei aktiver Hub-Anbindung verwaltet nur der Hub Personen, Rollen und Sperren: lokale Änderungen werden abgelehnt. */
+const hubBlock = (): Res | null => (hubConfig() ? { ok: false, error: HUB_MANAGED_MESSAGE } : null);
+
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export async function createUser(actor: User, p: { displayName: string; email: string; role: Role }): Promise<Res> {
+  const blocked = hubBlock();
+  if (blocked) return blocked;
   const displayName = p.displayName.trim().replace(/\s+/g, " ");
   const email = p.email.trim();
   if (displayName.length < 2) return { ok: false, error: "Bitte den Namen eingeben." };
@@ -38,6 +45,8 @@ async function adminTx<T>(actorId: string, fn: (tx: Tx) => Promise<T>): Promise<
 const otherActiveAdmins = (tx: Tx, exceptId: string) => tx.user.count({ where: { role: "ADMIN", status: { not: "DEACTIVATED" }, id: { not: exceptId } } });
 
 export async function setRole(actor: User, targetId: string, role: Role): Promise<Res> {
+  const blocked = hubBlock();
+  if (blocked) return blocked;
   if (!isRole(role)) return { ok: false, error: "Unbekannte Rolle." };
   return adminTx(actor.id, async (tx): Promise<Res> => {
     const target = await tx.user.findUnique({ where: { id: targetId } });
@@ -52,6 +61,8 @@ export async function setRole(actor: User, targetId: string, role: Role): Promis
 
 /** Sperren beendet sofort alle Sitzungen; Entsperren stellt den Zugang wieder her (Status PENDING/ACTIVE je nach bisherigem Login). */
 export async function setActive(actor: User, targetId: string, active: boolean): Promise<Res> {
+  const blocked = hubBlock();
+  if (blocked) return blocked;
   return adminTx(actor.id, async (tx): Promise<Res> => {
     const target = await tx.user.findUnique({ where: { id: targetId } });
     if (!target) return { ok: false, error: "Person nicht gefunden." };
@@ -65,6 +76,8 @@ export async function setActive(actor: User, targetId: string, active: boolean):
 }
 
 export async function signOutEverywhere(actor: User, targetId: string): Promise<Res> {
+  const blocked = hubBlock();
+  if (blocked) return blocked;
   const target = await prisma.user.findUnique({ where: { id: targetId } });
   if (!target) return { ok: false, error: "Person nicht gefunden." };
   await prisma.session.deleteMany({ where: { userId: target.id } });
