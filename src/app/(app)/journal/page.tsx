@@ -7,14 +7,14 @@ import { KIND_LABEL, MOVEMENT_KINDS } from "@/lib/domain/rules";
 import { buildTree, flatten, pathName } from "@/lib/domain/tree";
 import { parseJournalFilter } from "@/lib/journal-filter";
 import { buchenHref } from "@/lib/links";
-import { canWrite } from "@/lib/roles";
-import { requireUser } from "@/lib/session";
+import { can, requirePermission } from "@/lib/session";
+import { movementUi } from "@/lib/ui-access";
 import { getJournal } from "@/services/reports";
 
 export const metadata = { title: "Journal" };
 
 export default async function JournalPage({ searchParams }: PageProps<"/journal">) {
-  const user = await requireUser();
+  const user = await requirePermission("journal.view");
   const sp = await searchParams;
   const f = parseJournalFilter(sp);
   const [{ rows, total, page, pages, locations }, articles, users] = await Promise.all([
@@ -23,7 +23,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
     prisma.user.findMany({ orderBy: { displayName: "asc" } }),
   ]);
   const ordered = flatten(buildTree(locations)).map((n) => n.loc);
-  const writer = canWrite(user.role);
+  const ui = movementUi(user);
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(sp)) if (typeof v === "string" && v && k !== "page") qs.set(k, v);
   const link = (p: number) => `/journal?${new URLSearchParams({ ...Object.fromEntries(qs), page: String(p) }).toString()}`;
@@ -33,7 +33,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
     <div className="page space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="h1">Journal</h1><p className="text-sm text-muted-foreground">Jede Bewegung, nachvollziehbar. {total.toLocaleString("de-DE")} Einträge{hasFilter ? " (gefiltert)" : ""}.</p></div>
-        <a href={`/api/export/journal?${qs.toString()}`} className="btn-secondary btn-sm"><Download className="size-4" />Excel (CSV)</a>
+        {can(user, "journal.export") && <a href={`/api/export/journal?${qs.toString()}`} className="btn-secondary btn-sm"><Download className="size-4" />Excel (CSV)</a>}
       </div>
 
       <details className="card px-4 py-1" open={false}>
@@ -51,7 +51,7 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
       </details>
 
       {rows.length === 0 ? <Empty title="Keine Buchungen gefunden" /> : (
-        <ul className="space-y-3">{rows.map((m) => <MovementRow key={m.id} m={m} locations={locations} canWrite={writer} copyHref={m.kind !== "ADJUST" ? buchenHref({ copy: m.id }) : undefined} />)}</ul>
+        <ul className="space-y-3">{rows.map((m) => <MovementRow key={m.id} m={m} locations={locations} ui={ui} copyHref={m.kind !== "ADJUST" ? buchenHref({ copy: m.id }) : undefined} />)}</ul>
       )}
 
       {pages > 1 && (

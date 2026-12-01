@@ -3,13 +3,13 @@ import Link from "next/link";
 import { prisma } from "@/db/prisma";
 import { Empty } from "@/components/stock-ui";
 import { buildTree, flatten, pathName } from "@/lib/domain/tree";
-import { requireWriter } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { stockRows } from "@/services/stock";
 
 export const metadata = { title: "Inventur" };
 
 export default async function InventurPage() {
-  await requireWriter();
+  await requirePermission("inventory.count");
   const [locations, rows] = await Promise.all([prisma.location.findMany(), stockRows(prisma)]);
   const nodes = flatten(buildTree(locations.filter((l) => !l.archivedAt)));
   const positions = (id: string) => rows.filter((r) => r.locationId === id && r.quantity !== 0).length;

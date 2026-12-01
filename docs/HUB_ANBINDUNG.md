@@ -14,6 +14,15 @@ Die Anbindung gilt nur, wenn `HUB_ACCESS_ENABLED=true` **und** `HUB_URL`, `HUB_T
 3. `hasAccess=true`: Der lokale Benutzer wird angelegt (ACTIVE, kein create-user-Skript nötig) bzw. per OID/E-Mail verknüpft; die Rolle kommt aus der Antwort. Ein lokal gesperrter Benutzer wird bei Hub-Zugang wieder aktiviert.
 4. Laufende Sitzungen werden etwa alle 5 Minuten (beim Sitzungs-Touch) nachgefragt: Zugang weg = Benutzer deaktiviert und Sitzungen gelöscht; neue Rolle = lokal übernommen. Ist der Hub dabei nicht erreichbar, bleibt der Stand unverändert; bestehende Sitzungen laufen weiter.
 
+## Einzelrechte (57 Rechte)
+Die Logistik hat zusätzlich zu den Rollen sehr feine Einzelrechte (Muster `<bereich>.<aktion>`, z. B. `movements.void`, `articles.edit`). Die Liste steht in `src/lib/permissions.ts`; der Hub-Katalog `docs/hub-katalog.json` wird daraus erzeugt und per Test auf Gleichheit geprüft (Änderungen immer in beiden, dann Katalog im Hub neu einspielen). `defaultRoles` je Recht entsprechen dem bisherigen Verhalten der Rollen.
+- Es gibt eine zentrale Prüfung (`hasPermission`, in Seiten und Aktionen `can`, `requirePermission`, `actionUser`). Oberfläche, Server-Aktionen und API-Routen nutzen nur sie; ein Test sucht nach direkten Rollenvergleichen. Bewusste Ausnahme: der Dienst für die lokale Personenverwaltung (nur ohne Hub aktiv, dort entspricht das Recht der Rolle ADMIN).
+- Neue Spalte `users.hub_permissions` (JSON, nullable). Login und Nachsync speichern dort die Rechte der Hub-Antwort, gefiltert auf bekannte Schlüssel. `null` = nie synchronisiert: es gilt nur die Rolle.
+- Hub aktiv und Rechte vorhanden: ADMIN darf alles, alle anderen nur die einzeln gewährten Rechte (auch über die Rolle hinaus). Schalter aus oder Spalte `null`: exakt das alte Verhalten über die Rolle.
+- Im Nachsync (ca. alle 5 Minuten) werden entzogene Rechte lokal entfernt; ist der Hub nicht erreichbar, bleibt der letzte Stand.
+- Besonderheiten: Die Buchungsmaske prüft je Zeile Art, neuen Artikel (`articles.create`), anderen Zeitpunkt (`movements.backdate`) und "Trotzdem buchen" (`movements.force`). Ein neuer Lieferant entsteht beim Eingang automatisch (gehört zu `movements.receive`). Importe prüfen das Recht je Importart.
+- Einführung: Zuerst Migration `20261201000000_hub_permissions` auf dem Server einspielen (`npm run db:migrate`, additiv, nur eine neue leere Spalte), dann die App, dann im Hub den Katalog aus `docs/hub-katalog.json` einspielen und Rechte vergeben. Vor dem Einspielen der Migration darf die neue App nicht laufen (die Spalte fehlt sonst).
+
 ## Rollenmapping
 Die Hub-Rollenschlüssel sind exakt die lokalen Rollen: `ADMIN`, `MEMBER`, `VIEWER` (Enum `UserRole`). Unbekannte Rollen gelten als kein Zugang. Der Hub kennt nur Rollen, keine Einzelrechte.
 

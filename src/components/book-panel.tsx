@@ -154,7 +154,7 @@ function Select({ label, value, onChange, children, required }: { label: string;
   );
 }
 
-function DraftEditor({ d, index, total, catalog, set, remove }: { d: Draft; index: number; total: number; catalog: BookCatalog; set: (patch: Partial<Draft>) => void; remove: () => void }) {
+function DraftEditor({ d, index, total, catalog, set, remove, allowedKinds }: { d: Draft; index: number; total: number; catalog: BookCatalog; set: (patch: Partial<Draft>) => void; remove: () => void; allowedKinds: MovementKind[] }) {
   const article = catalog.articles.find((a) => a.id === d.articleId);
   const returnable = d.articleId === "__new" ? d.newReturnable : Boolean(article?.returnable);
   const unit = d.articleId === "__new" ? d.newUnit || "Stück" : article?.unit ?? "Stück";
@@ -177,8 +177,8 @@ function DraftEditor({ d, index, total, catalog, set, remove }: { d: Draft; inde
     <div className="card space-y-4 p-4" aria-label={`Buchung ${index + 1}`}>
       <div className="flex items-start justify-between gap-2">
         <div role="radiogroup" aria-label="Art der Buchung" className="grid flex-1 grid-cols-3 gap-1.5 sm:grid-cols-6">
-          {MOVEMENT_KINDS.map((k, ki) => (
-            <button key={k} type="button" role="radio" aria-checked={d.kind === k} tabIndex={d.kind === k ? 0 : -1} onKeyDown={(e) => arrowKeys(e, ki, MOVEMENT_KINDS.length, (i) => set({ kind: MOVEMENT_KINDS[i], state: MOVEMENT_KINDS[i] === "RETURN" ? "EMPTY" : MOVEMENT_KINDS[i] === "CONSUME" || MOVEMENT_KINDS[i] === "RECEIPT" ? "FULL" : d.state }))} onClick={() => set({ kind: k, state: k === "RETURN" ? "EMPTY" : k === "CONSUME" || k === "RECEIPT" ? "FULL" : d.state })}
+          {MOVEMENT_KINDS.filter((k) => allowedKinds.includes(k)).map((k, ki, shown) => (
+            <button key={k} type="button" role="radio" aria-checked={d.kind === k} tabIndex={d.kind === k ? 0 : -1} onKeyDown={(e) => arrowKeys(e, ki, shown.length, (i) => set({ kind: shown[i], state: shown[i] === "RETURN" ? "EMPTY" : shown[i] === "CONSUME" || shown[i] === "RECEIPT" ? "FULL" : d.state }))} onClick={() => set({ kind: k, state: k === "RETURN" ? "EMPTY" : k === "CONSUME" || k === "RECEIPT" ? "FULL" : d.state })}
               className={cn("min-h-11 rounded-xl border px-1.5 text-xs font-medium leading-tight transition-colors", d.kind === k ? "border-transparent bg-navy text-white dark:bg-primary dark:text-primary-foreground" : "bg-card text-heading hover:bg-muted")}>
               {KIND_LABEL[k]}
             </button>
@@ -271,7 +271,7 @@ function DraftEditor({ d, index, total, catalog, set, remove }: { d: Draft; inde
   );
 }
 
-export function BookPanel({ catalog, initial }: { catalog: BookCatalog; initial: Partial<Draft> }) {
+export function BookPanel({ catalog, initial, allowedKinds, canQuick }: { catalog: BookCatalog; initial: Partial<Draft>; allowedKinds: MovementKind[]; canQuick: boolean }) {
   const [drafts, setDrafts] = useState<Draft[]>(() => [blankDraft(initial)]);
   const [result, formAction, pending] = useActionState(bookAction, null);
   const [force, setForce] = useState(false);
@@ -345,7 +345,7 @@ export function BookPanel({ catalog, initial }: { catalog: BookCatalog; initial:
 
   return (
     <div className="space-y-5">
-      <QuickEntry catalog={catalog} onDrafts={(d) => { setDrafts(d.length ? d : [blankDraft()]); setForce(false); }} />
+      {canQuick && <QuickEntry catalog={catalog} onDrafts={(d) => { setDrafts(d.length ? d : [blankDraft()]); setForce(false); }} />}
 
       {result?.ok && (
         <div ref={successRef} role="status" className="scroll-mt-20 rounded-2xl border border-ok/40 bg-ok/10 p-4 text-ok">
@@ -362,7 +362,7 @@ export function BookPanel({ catalog, initial }: { catalog: BookCatalog; initial:
 
       <div className="space-y-4">
         {drafts.map((d, i) => (
-          <DraftEditor key={d.key} d={d} index={i} total={drafts.length} catalog={catalog} set={(p) => patch(d.key, p)} remove={() => { keyRef.current = null; setDrafts((cur) => cur.filter((x) => x.key !== d.key)); }} />
+          <DraftEditor key={d.key} d={d} index={i} total={drafts.length} catalog={catalog} allowedKinds={allowedKinds} set={(p) => patch(d.key, p)} remove={() => { keyRef.current = null; setDrafts((cur) => cur.filter((x) => x.key !== d.key)); }} />
         ))}
         <button type="button" onClick={() => { keyRef.current = null; setDrafts((cur) => [...cur, blankDraft({ kind: cur.at(-1)?.kind })]); }} className="btn-secondary w-full"><Plus className="size-4" />Weitere Zeile</button>
       </div>

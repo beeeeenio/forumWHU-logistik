@@ -5,8 +5,7 @@ import { PlanActions } from "@/components/plan-actions";
 import { PlanForm } from "@/components/plan-form";
 import { pathName } from "@/lib/domain/tree";
 import { fmtQty } from "@/lib/format";
-import { canWrite } from "@/lib/roles";
-import { requireUser } from "@/lib/session";
+import { can, requirePermission } from "@/lib/session";
 import { fmtDate, fmtDateTime, fmtTime, toBerlinInput } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { loadCatalog } from "@/services/catalog-options";
@@ -15,8 +14,9 @@ import { stockRows } from "@/services/stock";
 export const metadata = { title: "Plan" };
 
 export default async function PlanPage() {
-  const user = await requireUser();
-  const writer = canWrite(user.role);
+  const user = await requirePermission("plans.view");
+  const writer = can(user, "plans.create");
+  const [canDone, canCancel, canDelete] = [can(user, "plans.complete"), can(user, "plans.cancel"), can(user, "plans.delete")];
   const now = new Date();
   const [plans, done, locations, catalog, rows] = await Promise.all([
     prisma.plan.findMany({ where: { status: "OPEN" }, orderBy: { dueAt: "asc" }, include: { article: true, fromLocation: true, toLocation: true } }),
@@ -58,7 +58,7 @@ export default async function PlanPage() {
                     </div>
                     {p.note && <p className="text-sm">{p.note}</p>}
                     {short && <p className="text-sm text-warn">Am Quellort sind gerade nur {have} gebucht – reicht noch nicht.</p>}
-                    {writer && <PlanActions id={p.id} />}
+                    {(canDone || canCancel || canDelete) && <PlanActions id={p.id} canDone={canDone} canCancel={canCancel} canDelete={canDelete} />}
                   </li>
                 );
               })}

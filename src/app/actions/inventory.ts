@@ -14,7 +14,7 @@ const schema = z.object({
 
 /** Bucht die Abweichungen einer Zählung. `payload` = JSON { locationId, note, rows } */
 export async function inventoryAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
+  const user = await actionUser("inventory.count");
   if (!user) return NOT_ALLOWED;
   let p;
   try { p = schema.safeParse(JSON.parse(String(fd.get("payload") ?? ""))); } catch { return fail("Die Eingabe konnte nicht gelesen werden."); }
@@ -33,7 +33,7 @@ export async function inventoryAction(_prev: ActionResult | null, fd: FormData):
 
 /** Ganze Inventur zurücknehmen (alle Korrekturen dieser Zählung werden storniert). */
 export async function inventoryVoidAction(_prev: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
+  const user = await actionUser("inventory.void");
   if (!user) return NOT_ALLOWED;
   const id = z.uuid().safeParse(fd.get("batchId"));
   if (!id.success) return fail("Inventur nicht gefunden.");

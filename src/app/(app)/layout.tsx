@@ -2,30 +2,32 @@ import { LogOut } from "lucide-react";
 import { Brand } from "@/components/brand";
 import { SideNav, TabBar, type NavItem } from "@/components/nav";
 import { ThemeToggle } from "@/components/theme-toggle";
-import { ROLE_LABEL, canWrite, isAdmin } from "@/lib/roles";
-import { requireUser } from "@/lib/session";
+import { BOOK_KEYS, CATALOG_KEYS, IMPORT_KEYS } from "@/lib/permissions";
+import { ROLE_LABEL } from "@/lib/roles";
+import { can, canAny, requireUser } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
-  const writer = canWrite(user.role);
+  const book = canAny(user, BOOK_KEYS);
   const side: NavItem[] = [
-    { href: "/", label: "Lage", icon: "lage" },
-    ...(writer ? [{ href: "/buchen", label: "Buchen", icon: "buchen" }] : []),
-    { href: "/plan", label: "Plan", icon: "plan" },
-    { href: "/pfand", label: "Leergut & Pfand", icon: "pfand" },
-    ...(writer ? [{ href: "/inventur", label: "Inventur", icon: "inventur" }] : []),
-    { href: "/auswertung", label: "Auswertung", icon: "auswertung" },
-    { href: "/journal", label: "Journal", icon: "journal" },
-    ...(writer ? [{ href: "/stammdaten", label: "Stammdaten", icon: "stammdaten" }, { href: "/import", label: "Excel-Import", icon: "import" }] : []),
-    ...(isAdmin(user.role) ? [{ href: "/admin", label: "Personen", icon: "admin" }] : []),
+    ...(can(user, "stock.view") ? [{ href: "/", label: "Lage", icon: "lage" }] : []),
+    ...(book ? [{ href: "/buchen", label: "Buchen", icon: "buchen" }] : []),
+    ...(can(user, "plans.view") ? [{ href: "/plan", label: "Plan", icon: "plan" }] : []),
+    ...(can(user, "deposit.view") ? [{ href: "/pfand", label: "Leergut & Pfand", icon: "pfand" }] : []),
+    ...(can(user, "inventory.count") ? [{ href: "/inventur", label: "Inventur", icon: "inventur" }] : []),
+    ...(can(user, "reports.view") ? [{ href: "/auswertung", label: "Auswertung", icon: "auswertung" }] : []),
+    ...(can(user, "journal.view") ? [{ href: "/journal", label: "Journal", icon: "journal" }] : []),
+    ...(canAny(user, CATALOG_KEYS) ? [{ href: "/stammdaten", label: "Stammdaten", icon: "stammdaten" }] : []),
+    ...(canAny(user, IMPORT_KEYS) ? [{ href: "/import", label: "Excel-Import", icon: "import" }] : []),
+    ...(can(user, "users.view") ? [{ href: "/admin", label: "Personen", icon: "admin" }] : []),
   ];
   const tabs: NavItem[] = [
-    { href: "/", label: "Lage", icon: "lage" },
-    writer ? { href: "/buchen", label: "Buchen", icon: "buchen" } : { href: "/journal", label: "Journal", icon: "journal" },
-    { href: "/plan", label: "Plan", icon: "plan" },
-    { href: "/pfand", label: "Leergut", icon: "pfand" },
+    ...(can(user, "stock.view") ? [{ href: "/", label: "Lage", icon: "lage" }] : []),
+    book ? { href: "/buchen", label: "Buchen", icon: "buchen" } : { href: "/journal", label: "Journal", icon: "journal" },
+    ...(can(user, "plans.view") ? [{ href: "/plan", label: "Plan", icon: "plan" }] : []),
+    ...(can(user, "deposit.view") ? [{ href: "/pfand", label: "Leergut", icon: "pfand" }] : []),
     { href: "/mehr", label: "Mehr", icon: "mehr" },
   ];
   return (

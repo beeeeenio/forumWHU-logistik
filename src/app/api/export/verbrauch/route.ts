@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { getSessionUser } from "@/lib/session";
+import { actionUser } from "@/lib/session";
 import { addDay, berlinToday, getConsumption } from "@/services/consumption";
 import { toCsv } from "@/services/reports-csv";
 
@@ -8,7 +8,7 @@ const YMD = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Verbrauch je Tag und Artikel als CSV (Excel). */
 export async function GET(req: NextRequest) {
-  if (!(await getSessionUser())) return new NextResponse("Nicht angemeldet", { status: 401 });
+  if (!(await actionUser("reports.export"))) return new NextResponse("Nicht angemeldet", { status: 401 });
   const p = req.nextUrl.searchParams;
   const to = YMD.test(p.get("to") ?? "") ? p.get("to")! : berlinToday();
   let from = YMD.test(p.get("from") ?? "") ? p.get("from")! : addDay(to, -6);

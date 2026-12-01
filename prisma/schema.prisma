@@ -74,6 +74,8 @@ model User {
   displayName     String     @map("display_name")
   status          UserStatus @default(PENDING)
   role            UserRole   @default(MEMBER)
+  /// Einzelrechte aus dem Hub (nur bekannte Schlüssel). null = nie synchronisiert: es gilt nur die Rolle.
+  hubPermissions  Json?      @map("hub_permissions")
   lastLoginAt     DateTime?  @map("last_login_at")
   lastSeenAt      DateTime?  @map("last_seen_at")
   createdAt       DateTime   @default(now()) @map("created_at")

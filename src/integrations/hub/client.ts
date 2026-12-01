@@ -23,7 +23,7 @@ export function mapHubRole(role: unknown): LocalRole | null {
 }
 
 export type HubResult =
-  | { status: "granted"; role: LocalRole; email: string | null; displayName: string | null }
+  | { status: "granted"; role: LocalRole; permissions: string[] | null; email: string | null; displayName: string | null }
   | { status: "denied" }
   | { status: "unavailable" };
 
@@ -39,7 +39,7 @@ export async function queryHubAccess(cfg: HubConfig, who: { oid?: string | null;
   try {
     const res = await fetchImpl(`${cfg.url}/api/v1/access?${q}`, { headers: { Authorization: `Bearer ${cfg.apiKey}` }, signal: ctrl.signal, cache: "no-store" });
     if (!res.ok) return { status: "unavailable" }; // u. a. 401 (falscher Schlüssel), 429, 5xx
-    const body = (await res.json()) as { hasAccess?: unknown; role?: unknown; user?: { email?: unknown; displayName?: unknown } } | null;
+    const body = (await res.json()) as { hasAccess?: unknown; role?: unknown; permissions?: unknown; user?: { email?: unknown; displayName?: unknown } } | null;
     if (!body || typeof body.hasAccess !== "boolean") return { status: "unavailable" };
     if (!body.hasAccess) return { status: "denied" };
     const role = mapHubRole(body.role);
@@ -47,6 +47,7 @@ export async function queryHubAccess(cfg: HubConfig, who: { oid?: string | null;
     return {
       status: "granted",
       role,
+      permissions: Array.isArray(body.permissions) ? body.permissions.filter((x): x is string => typeof x === "string") : null,
       email: typeof body.user?.email === "string" ? body.user.email : null,
       displayName: typeof body.user?.displayName === "string" ? body.user.displayName : null,
     };
@@ -57,19 +58,26 @@ export async function queryHubAccess(cfg: HubConfig, who: { oid?: string | null;
   }
 }
 
-export type ResyncAction = { action: "none" } | { action: "deactivate" } | { action: "setRole"; role: LocalRole };
+export type ResyncAction = { action: "none" } | { action: "deactivate" } | { action: "update"; role: LocalRole; permissions: string[] | null };
 
-/** Nachsynchronisieren laufender Sitzungen: Zugang weg = sperren, Rolle anders = übernehmen, Hub nicht erreichbar = nichts ändern. */
-export function decideResync(result: HubResult, currentRole: LocalRole): ResyncAction {
+const sameSet = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((x) => b.includes(x));
+
+/**
+ * Nachsynchronisieren laufender Sitzungen: Zugang weg = sperren, Rolle oder Rechte anders = übernehmen, Hub nicht erreichbar = nichts ändern.
+ * `known` filtert die Rechte der Antwort auf bekannte Schlüssel; `current.permissions` null = nie synchronisiert.
+ */
+export function decideResync(result: HubResult, current: { role: LocalRole; permissions: string[] | null }, known: (v: unknown) => string[] | null = (v) => (Array.isArray(v) ? (v as string[]) : null)): ResyncAction {
   if (result.status === "unavailable") return { action: "none" };
   if (result.status === "denied") return { action: "deactivate" };
-  return result.role === currentRole ? { action: "none" } : { action: "setRole", role: result.role };
+  const permissions = known(result.permissions);
+  const same = result.role === current.role && (permissions === null ? current.permissions === null : current.permissions !== null && sameSet(permissions, current.permissions));
+  return same ? { action: "none" } : { action: "update", role: result.role, permissions };
 }
 
-export type LoginDecision = { ok: true; role: LocalRole; email: string | null; displayName: string | null } | { ok: false; reason: "hub_denied" | "hub_unavailable" };
+export type LoginDecision = { ok: true; role: LocalRole; permissions: string[] | null; email: string | null; displayName: string | null } | { ok: false; reason: "hub_denied" | "hub_unavailable" };
 
 export function decideLogin(result: HubResult): LoginDecision {
-  if (result.status === "granted") return { ok: true, role: result.role, email: result.email, displayName: result.displayName };
+  if (result.status === "granted") return { ok: true, role: result.role, permissions: result.permissions, email: result.email, displayName: result.displayName };
   return { ok: false, reason: result.status === "denied" ? "hub_denied" : "hub_unavailable" };
 }
 

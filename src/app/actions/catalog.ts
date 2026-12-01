@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { NOT_ALLOWED, fail, type ActionResult } from "@/lib/action-result";
-import { actionUser } from "@/lib/session";
+import { actionUser, can } from "@/lib/session";
 import { removeArticle, removeLocation, removeSupplier, restoreArticle, restoreLocation, saveArticle, saveLocation, saveSupplier } from "@/services/catalog";
 
 const id = z.uuid();
@@ -14,8 +14,9 @@ const bool = (fd: FormData, k: string) => fd.get(k) === "on" || fd.get(k) === "1
 const done = (message: string): ActionResult => { revalidatePath("/", "layout"); return { ok: true, message, nonce: Date.now() }; };
 
 export async function locationSaveAction(_p: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
+  const user = await actionUser("locations.create", "locations.edit");
   if (!user) return NOT_ALLOWED;
+  if (!can(user, fd.get("id") ? "locations.edit" : "locations.create")) return NOT_ALLOWED;
   const p = z.object({ id: optId, name: str(80).min(1), code: optStr(20), parentId: optId, kind: z.enum(["SITE", "ROOM", "COLD", "TRAILER"]), note: optStr(300), sortOrder: z.coerce.number().int().min(-1000).max(1000).default(0) }).safeParse(Object.fromEntries(fd));
   if (!p.success) return fail("Bitte einen Namen eingeben.");
   const r = await saveLocation(user, p.data.id, { ...p.data, code: p.data.code ?? null, note: p.data.note ?? null, cooled: bool(fd, "cooled") });
@@ -23,8 +24,8 @@ export async function locationSaveAction(_p: ActionResult | null, fd: FormData):
 }
 
 export async function locationRemoveAction(_p: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
-  if (!user) return NOT_ALLOWED;
+  const user = await actionUser("locations.archive", "locations.delete");
+  if (!user || !can(user, fd.get("mode") === "delete" ? "locations.delete" : "locations.archive")) return NOT_ALLOWED;
   const lid = id.safeParse(fd.get("id"));
   if (!lid.success) return fail("Ort nicht gefunden.");
   const mode = fd.get("mode");
@@ -34,8 +35,8 @@ export async function locationRemoveAction(_p: ActionResult | null, fd: FormData
 }
 
 export async function articleSaveAction(_p: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
-  if (!user) return NOT_ALLOWED;
+  const user = await actionUser("articles.create", "articles.edit");
+  if (!user || !can(user, fd.get("id") ? "articles.edit" : "articles.create")) return NOT_ALLOWED;
   const p = z.object({ id: optId, name: str(120).min(2), aliases: optStr(400), category: str(60), unit: str(40), deposit: z.string().default("0"), minStock: z.string().default(""), note: optStr(300) }).safeParse(Object.fromEntries(fd));
   if (!p.success) return fail("Bitte einen Namen eingeben (mindestens 2 Zeichen).");
   const euros = Number(p.data.deposit.replace(",", "."));
@@ -55,8 +56,8 @@ export async function articleSaveAction(_p: ActionResult | null, fd: FormData): 
 }
 
 export async function articleRemoveAction(_p: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
-  if (!user) return NOT_ALLOWED;
+  const user = await actionUser("articles.archive", "articles.delete");
+  if (!user || !can(user, fd.get("mode") === "delete" ? "articles.delete" : "articles.archive")) return NOT_ALLOWED;
   const aid = id.safeParse(fd.get("id"));
   if (!aid.success) return fail("Artikel nicht gefunden.");
   const mode = fd.get("mode");
@@ -66,8 +67,8 @@ export async function articleRemoveAction(_p: ActionResult | null, fd: FormData)
 }
 
 export async function supplierSaveAction(_p: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
-  if (!user) return NOT_ALLOWED;
+  const user = await actionUser("suppliers.create", "suppliers.edit");
+  if (!user || !can(user, fd.get("id") ? "suppliers.edit" : "suppliers.create")) return NOT_ALLOWED;
   const p = z.object({ id: optId, name: str(120).min(2), note: optStr(300) }).safeParse(Object.fromEntries(fd));
   if (!p.success) return fail("Bitte einen Namen eingeben.");
   const r = await saveSupplier(user, p.data.id, { name: p.data.name, note: p.data.note ?? null });
@@ -75,8 +76,8 @@ export async function supplierSaveAction(_p: ActionResult | null, fd: FormData):
 }
 
 export async function supplierRemoveAction(_p: ActionResult | null, fd: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
-  if (!user) return NOT_ALLOWED;
+  const user = await actionUser("suppliers.archive", "suppliers.delete");
+  if (!user || !can(user, fd.get("mode") === "delete" ? "suppliers.delete" : "suppliers.archive")) return NOT_ALLOWED;
   const sid = id.safeParse(fd.get("id"));
   if (!sid.success) return fail("Lieferant nicht gefunden.");
   const r = await removeSupplier(user, sid.data, fd.get("mode") === "delete" ? "delete" : "archive");

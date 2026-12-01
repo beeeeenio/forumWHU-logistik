@@ -3,8 +3,8 @@ import Link from "next/link";
 import { LageTree } from "@/components/lage-tree";
 import { Empty } from "@/components/stock-ui";
 import { SeedButton } from "@/components/seed-button";
-import { canWrite } from "@/lib/roles";
-import { requireUser } from "@/lib/session";
+import { BOOK_KEYS } from "@/lib/permissions";
+import { can, canAny, requirePermission } from "@/lib/session";
 import { fmtDateTime } from "@/lib/time";
 import { cn } from "@/lib/utils";
 import { getLage, type Alert, type LageNode } from "@/services/reports";
@@ -40,13 +40,14 @@ function AlertList({ alerts }: { alerts: Alert[] }) {
 }
 
 export default async function LagePage({ searchParams }: PageProps<"/">) {
-  const user = await requireUser();
+  const user = await requirePermission("stock.view");
   const sp = await searchParams;
   const q = typeof sp.q === "string" ? sp.q.trim().slice(0, 60) : "";
   const lage = await getLage();
   const nodes = q ? filterTree(lage.tree, q) : lage.tree;
   const shown = nodes.reduce((s, n) => s + n.positions, 0);
-  const writer = canWrite(user.role);
+  const canSeed = can(user, "locations.create");
+  const canBook = canAny(user, BOOK_KEYS);
   const noLocations = lage.locations.length === 0;
 
   return (
@@ -57,11 +58,11 @@ export default async function LagePage({ searchParams }: PageProps<"/">) {
           <p className="text-sm text-muted-foreground">Stand {fmtDateTime(new Date())} · {lage.totals.positions} Positionen · {lage.totals.articles} Artikel · {lage.totals.locationsUsed} Orte belegt</p>
         </div>
         <div className="flex gap-2">
-          <a href="/api/export/bestand" className="btn-secondary btn-sm"><Download className="size-4" />Excel</a>
+          {can(user, "stock.export") && <a href="/api/export/bestand" className="btn-secondary btn-sm"><Download className="size-4" />Excel</a>}
         </div>
       </div>
 
-      <AlertList alerts={lage.alerts} />
+      {can(user, "alerts.view") && <AlertList alerts={lage.alerts} />}
 
       <form role="search" className="relative">
         <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -70,11 +71,11 @@ export default async function LagePage({ searchParams }: PageProps<"/">) {
 
       {noLocations ? (
         <Empty title="Noch keine Lagerorte">
-          {writer ? <><p className="mb-3">Starte mit den Orten aus eurer Planung (Gewölbekeller, Stadthalle mit Kühllagern, Kühlanhänger, L, Z, G). Namen und Codes kannst du danach in den Stammdaten anpassen.</p><SeedButton /></> : "Ein Mitglied muss zuerst die Lagerorte anlegen."}
+          {canSeed ? <><p className="mb-3">Starte mit den Orten aus eurer Planung (Gewölbekeller, Stadthalle mit Kühllagern, Kühlanhänger, L, Z, G). Namen und Codes kannst du danach in den Stammdaten anpassen.</p><SeedButton /></> : "Ein Mitglied muss zuerst die Lagerorte anlegen."}
         </Empty>
       ) : shown === 0 ? (
         <Empty title={q ? `Nichts gefunden für „${q}“` : "Noch nichts eingelagert"}>
-          {q ? <Link href="/" className="underline">Suche zurücksetzen</Link> : writer ? <>Erfasse die erste Lieferung unter <Link href="/buchen" className="underline">Buchen</Link>.</> : null}
+          {q ? <Link href="/" className="underline">Suche zurücksetzen</Link> : canBook ? <>Erfasse die erste Lieferung unter <Link href="/buchen" className="underline">Buchen</Link>.</> : null}
         </Empty>
       ) : (
         <LageTree nodes={nodes} locations={lage.locations} />

@@ -3,7 +3,7 @@ import { prisma } from "@/db/prisma";
 import { parseJournalFilter } from "@/lib/journal-filter";
 import { pathName } from "@/lib/domain/tree";
 import { KIND_LABEL, STATE_LABEL } from "@/lib/domain/rules";
-import { getSessionUser } from "@/lib/session";
+import { actionUser } from "@/lib/session";
 import { fmtDateTime } from "@/lib/time";
 import { JOURNAL_INCLUDE, journalWhere } from "@/services/reports";
 import { toCsv } from "@/services/reports-csv";
@@ -12,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 /** Journal als CSV (Excel). Gleiche Filter wie die Seite; nur für angemeldete Personen. */
 export async function GET(req: NextRequest) {
-  if (!(await getSessionUser())) return new NextResponse("Nicht angemeldet", { status: 401 });
+  if (!(await actionUser("journal.export"))) return new NextResponse("Nicht angemeldet", { status: 401 });
   const f = parseJournalFilter(Object.fromEntries(req.nextUrl.searchParams));
   const locations = await prisma.location.findMany();
   const rows = await prisma.movement.findMany({ where: journalWhere(f, locations), orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }], take: 20001, include: JOURNAL_INCLUDE });

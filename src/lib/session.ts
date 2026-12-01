@@ -6,8 +6,8 @@ import { prisma } from "@/db/prisma";
 import type { User } from "@/generated/prisma/client";
 import { hashSecret, randomToken } from "./crypto";
 import { clientIp } from "./client-ip";
-import { env } from "./env";
-import { canWrite, isAdmin } from "./roles";
+import { env, hubConfig } from "./env";
+import { hasAnyPermission, hasPermission, type PermissionKey } from "./permissions";
 import { resyncSessionUser } from "@/services/hub-auth";
 
 /**
@@ -73,23 +73,20 @@ export async function requireUser(): Promise<User> {
   return user;
 }
 
-/** Seiten, die Daten ändern (Betrachter werden zur Erklärungsseite geleitet). */
-export async function requireWriter(): Promise<User> {
+/** Die zentrale Rechteprüfung für Oberfläche, Server-Aktionen und API-Routen (siehe src/lib/permissions.ts). */
+export const can = (user: User, key: PermissionKey): boolean => hasPermission(user, key, hubConfig() !== null);
+export const canAny = (user: User, keys: readonly PermissionKey[]): boolean => hasAnyPermission(user, keys, hubConfig() !== null);
+
+/** Seiten: Anmeldung und mindestens eines der Rechte nötig, sonst Erklärungsseite. */
+export async function requirePermission(...keys: PermissionKey[]): Promise<User> {
   const user = await requireUser();
-  if (!canWrite(user.role)) redirect("/keine-berechtigung");
+  if (!canAny(user, keys)) redirect("/keine-berechtigung");
   return user;
 }
 
-export async function requireAdminPage(): Promise<User> {
-  const user = await requireUser();
-  if (!isAdmin(user.role)) redirect("/keine-berechtigung");
-  return user;
-}
-
-/** Server-Aktionen: Benutzer mit der nötigen Rolle oder null (die Aktion antwortet dann mit einer Fehlermeldung). */
-export async function actionUser(need: "write" | "admin"): Promise<User | null> {
+/** Server-Aktionen und API-Routen: Benutzer mit mindestens einem der Rechte oder null (die Aktion antwortet dann mit einer Fehlermeldung). */
+export async function actionUser(...keys: PermissionKey[]): Promise<User | null> {
   const user = await getSessionUser();
-  if (!user) return null;
-  if (need === "admin" ? !isAdmin(user.role) : !canWrite(user.role)) return null;
+  if (!user || !canAny(user, keys)) return null;
   return user;
 }

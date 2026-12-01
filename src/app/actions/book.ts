@@ -7,7 +7,8 @@ import { NOT_ALLOWED, fail, type ActionResult } from "@/lib/action-result";
 import { KIND_LABEL, MOVEMENT_KINDS } from "@/lib/domain/rules";
 import { parseQuickEntry, type ParsedDraft } from "@/lib/domain/quick-parse";
 import { fmtQty } from "@/lib/format";
-import { actionUser } from "@/lib/session";
+import { MOVEMENT_PERMISSION, BOOK_KEYS } from "@/lib/permissions";
+import { actionUser, can } from "@/lib/session";
 import { fromBerlinInput } from "@/lib/time";
 import { pathName } from "@/lib/domain/tree";
 import { bookMovements, voidMovement, voidRecent, type BookInput } from "@/services/movements";
@@ -34,7 +35,7 @@ const bookSchema = z.object({ rows: z.array(draftSchema).min(1).max(100), force:
 
 /** Schnellerfassung: Text → Entwürfe (nur Vorschläge, es wird nichts gebucht). */
 export async function quickParseAction(text: string): Promise<{ ok: true; drafts: ParsedDraft[] } | { ok: false; error: string }> {
-  if (!(await actionUser("write"))) return { ok: false, error: NOT_ALLOWED.error! };
+  if (!(await actionUser("movements.quick"))) return { ok: false, error: NOT_ALLOWED.error! };
   const clipped = String(text ?? "").slice(0, 4000);
   if (!clipped.trim()) return { ok: false, error: "Bitte etwas eingeben oder diktieren." };
   const [articles, locations, suppliers] = await Promise.all([
@@ -52,7 +53,7 @@ export async function quickParseAction(text: string): Promise<{ ok: true; drafts
 
 /** Bucht alle Zeilen (alles oder nichts). `payload` = JSON { rows, force } aus der Buchungsmaske. */
 export async function bookAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
+  const user = await actionUser(...BOOK_KEYS);
   if (!user) return NOT_ALLOWED;
   let parsed;
   try {
@@ -61,6 +62,13 @@ export async function bookAction(_prev: ActionResult | null, formData: FormData)
     return fail("Die Eingabe konnte nicht gelesen werden.");
   }
   if (!parsed.success) return fail("Bitte alle Pflichtfelder ausfüllen (Art, Artikel, Menge).");
+  // Einzelrechte je Zeile: Art der Buchung, neuer Artikel, anderer Zeitpunkt, „Trotzdem buchen“
+  for (const r of parsed.data.rows) {
+    if (!can(user, MOVEMENT_PERMISSION[r.kind as keyof typeof MOVEMENT_PERMISSION])) return fail("Für diese Art der Buchung fehlt dir die Berechtigung.");
+    if (r.newArticle && !can(user, "articles.create")) return fail("Neue Artikel anlegen darfst du nicht.");
+    if (r.occurredAt && !can(user, "movements.backdate")) return fail("Mit anderem Zeitpunkt buchen darfst du nicht.");
+  }
+  if (parsed.data.force && !can(user, "movements.force")) return fail("Trotz zu wenig Bestand buchen darfst du nicht.");
   const inputs: BookInput[] = [];
   for (const r of parsed.data.rows) {
     let occurredAt: Date | null = null;
@@ -102,7 +110,7 @@ export async function bookAction(_prev: ActionResult | null, formData: FormData)
 }
 
 export async function voidAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
+  const user = await actionUser("movements.void");
   if (!user) return NOT_ALLOWED;
   const mid = id.safeParse(formData.get("id"));
   if (!mid.success) return fail("Buchung nicht gefunden.");
@@ -125,7 +133,7 @@ const planSchema = z.object({
 });
 
 export async function planCreateAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
+  const user = await actionUser("plans.create");
   if (!user) return NOT_ALLOWED;
   const p = planSchema.safeParse(Object.fromEntries(formData));
   if (!p.success) return fail("Bitte Artikel, Menge, Zielort und Termin angeben.");
@@ -138,8 +146,9 @@ export async function planCreateAction(_prev: ActionResult | null, formData: For
 }
 
 export async function planDoneAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
+  const user = await actionUser("plans.complete");
   if (!user) return NOT_ALLOWED;
+  if (formData.get("force") === "1" && !can(user, "movements.force")) return fail("Trotz zu wenig Bestand buchen darfst du nicht.");
   const pid = id.safeParse(formData.get("id"));
   if (!pid.success) return fail("Plan nicht gefunden.");
   const r = await completePlan(user, pid.data, formData.get("force") === "1");
@@ -149,8 +158,8 @@ export async function planDoneAction(_prev: ActionResult | null, formData: FormD
 }
 
 export async function planCancelAction(_prev: ActionResult | null, formData: FormData): Promise<ActionResult> {
-  const user = await actionUser("write");
-  if (!user) return NOT_ALLOWED;
+  const user = await actionUser("plans.cancel", "plans.delete");
+  if (!user || !can(user, formData.get("mode") === "delete" ? "plans.delete" : "plans.cancel")) return NOT_ALLOWED;
   const pid = id.safeParse(formData.get("id"));
   if (!pid.success) return fail("Plan nicht gefunden.");
   const r = formData.get("mode") === "delete" ? await deletePlan(user, pid.data) : await cancelPlan(user, pid.data);
@@ -162,7 +171,7 @@ export async function planCancelAction(_prev: ActionResult | null, formData: For
 
 /** Direkt nach dem Buchen: eigene Buchungen der letzten 15 Minuten sofort zurücknehmen. */
 export async function undoBookedAction(ids: string[]): Promise<ActionResult> {
-  const user = await actionUser("write");
+  const user = await actionUser("movements.undo");
   if (!user) return NOT_ALLOWED;
   const parsed = z.array(id).min(1).max(100).safeParse(ids);
   if (!parsed.success) return fail("Buchungen nicht gefunden.");

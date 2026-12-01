@@ -2,17 +2,18 @@ import { notFound } from "next/navigation";
 import { ImportWizard } from "@/components/import-wizard";
 import { guessColumns, IMPORT_KINDS } from "@/lib/import/fields";
 import { detectHeaderRow } from "@/lib/import/parse";
-import { requireWriter } from "@/lib/session";
+import { IMPORT_KEYS, IMPORT_PERMISSION } from "@/lib/permissions";
+import { can, requirePermission } from "@/lib/session";
 import { getDraft } from "@/services/import";
 
 export const metadata = { title: "Import zuordnen" };
 
 export default async function ImportDraftPage({ params }: PageProps<"/import/[id]">) {
-  const user = await requireWriter();
+  const user = await requirePermission(...IMPORT_KEYS);
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const draft = await getDraft(user, id);
-  if (!draft) notFound();
+  if (!draft || !can(user, IMPORT_PERMISSION[draft.kind])) notFound();
   // Zum Anzeigen reichen die ersten Zeilen; die komplette Datei bleibt auf dem Server
   const sheets = draft.sheets.map((s) => {
     const headerRow = detectHeaderRow(s.rows);

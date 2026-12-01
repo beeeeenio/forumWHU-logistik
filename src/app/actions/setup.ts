@@ -6,7 +6,7 @@ import { actionUser } from "@/lib/session";
 import { seedDefaultLocations } from "@/services/setup";
 
 export async function seedLocationsAction(): Promise<ActionResult> {
-  const user = await actionUser("write");
+  const user = await actionUser("locations.create");
   if (!user) return NOT_ALLOWED;
   const r = await seedDefaultLocations(user.id);
   if (!r.created) return fail("Es gibt schon Lagerorte.");

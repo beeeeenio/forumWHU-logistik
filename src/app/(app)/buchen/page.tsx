@@ -2,7 +2,8 @@ import Link from "next/link";
 import { prisma } from "@/db/prisma";
 import { BookPanel, type Draft } from "@/components/book-panel";
 import { MOVEMENT_KINDS, type MovementKind, type StockState } from "@/lib/domain/rules";
-import { requireWriter } from "@/lib/session";
+import { BOOK_KEYS, MOVEMENT_PERMISSION } from "@/lib/permissions";
+import { can, requirePermission } from "@/lib/session";
 import { loadCatalog } from "@/services/catalog-options";
 
 export const metadata = { title: "Buchen" };
@@ -11,7 +12,8 @@ const first = (v: string | string[] | undefined) => (typeof v === "string" ? v :
 const UUID = /^[0-9a-f-]{36}$/;
 
 export default async function BuchenPage({ searchParams }: PageProps<"/buchen">) {
-  await requireWriter();
+  const user = await requirePermission(...BOOK_KEYS);
+  const allowedKinds = MOVEMENT_KINDS.filter((k) => can(user, MOVEMENT_PERMISSION[k]));
   const sp = await searchParams;
   const catalog = await loadCatalog();
 
@@ -38,6 +40,9 @@ export default async function BuchenPage({ searchParams }: PageProps<"/buchen">)
     };
   }
 
+  if (initial.kind && !allowedKinds.includes(initial.kind)) initial = { ...initial, kind: allowedKinds[0] };
+  if (!initial.kind && !allowedKinds.includes("RECEIPT")) initial = { ...initial, kind: allowedKinds[0] };
+
   return (
     <div className="page max-w-3xl space-y-5">
       <div>
@@ -51,7 +56,7 @@ export default async function BuchenPage({ searchParams }: PageProps<"/buchen">)
           <Link href="/" className="btn-primary mt-4">Zur Lage</Link>
         </div>
       )}
-      {catalog.locations.length > 0 && <BookPanel key={JSON.stringify(initial)} catalog={catalog} initial={initial} />}
+      {catalog.locations.length > 0 && <BookPanel key={JSON.stringify(initial)} catalog={catalog} initial={initial} allowedKinds={allowedKinds} canQuick={can(user, "movements.quick")} />}
     </div>
   );
 }

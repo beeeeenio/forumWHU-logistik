@@ -1,3 +1,4 @@
+import type { MovementUi } from "@/lib/ui-access";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import type { Article, Location, Movement, Supplier, User } from "@/generated/prisma/client";
@@ -12,7 +13,7 @@ import { VoidForm } from "./void-form";
 export type MovementFull = Movement & { article: Article; fromLocation: Location | null; toLocation: Location | null; supplier: Supplier | null; createdBy: User; voidedBy: User | null; attachments: AttachmentInfo[] };
 
 /** Eine Buchung als Karte (Handy) bzw. Zeile (Desktop): was, wohin, wer, wann – storniert = durchgestrichen mit Grund. */
-export function MovementRow({ m, locations, canWrite, copyHref }: { m: MovementFull; locations: Location[]; canWrite: boolean; copyHref?: string }) {
+export function MovementRow({ m, locations, ui, copyHref }: { m: MovementFull; locations: Location[]; ui: MovementUi; copyHref?: string }) {
   const place = (l: Location | null, state: string | null) => (l ? `${pathName(locations, l.id)}${m.article.returnable && state ? ` (${STATE_LABEL[state as "FULL" | "EMPTY"]})` : ""}` : null);
   const from = place(m.fromLocation, m.fromState);
   const to = place(m.toLocation, m.toState);
@@ -40,11 +41,11 @@ export function MovementRow({ m, locations, canWrite, copyHref }: { m: MovementF
         </div>
       </div>
       {voided && <p className="mt-2 rounded-lg bg-danger/10 p-2 text-xs text-danger">Storniert{m.voidedBy ? ` von ${m.voidedBy.displayName}` : ""}{m.voidedAt ? ` am ${fmtDateTime(m.voidedAt)}` : ""}: {m.voidReason}</p>}
-      <Attachments movementId={m.id} items={m.attachments} canWrite={canWrite && !voided} />
-      {canWrite && !voided && (
+      {(ui.attachView || ui.attachAdd) && <Attachments movementId={m.id} items={ui.attachView ? m.attachments : []} canAdd={ui.attachAdd && !voided} canRemove={ui.attachRemove && !voided} />}
+      {(ui.canVoid || (ui.canBook && copyHref)) && !voided && (
         <div className="mt-3 flex flex-wrap items-start gap-2">
-          <VoidForm id={m.id} />
-          {copyHref && <Link href={copyHref} className="btn-secondary btn-sm">Als Vorlage</Link>}
+          {ui.canVoid && <VoidForm id={m.id} />}
+          {ui.canBook && copyHref && <Link href={copyHref} className="btn-secondary btn-sm">Als Vorlage</Link>}
         </div>
       )}
     </li>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Empty } from "@/components/stock-ui";
 import { ScrollEnd } from "@/components/scroll-end";
 import { fmtQty } from "@/lib/format";
-import { requireUser } from "@/lib/session";
+import { can, requirePermission } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { addDay, berlinToday, dayRange, getConsumption } from "@/services/consumption";
 
@@ -14,7 +14,7 @@ const first = (v: string | string[] | undefined) => (typeof v === "string" ? v :
 const dayLabel = (ymd: string) => new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(new Date(`${ymd}T12:00:00Z`));
 
 export default async function AuswertungPage({ searchParams }: PageProps<"/auswertung">) {
-  await requireUser();
+  const user = await requirePermission("reports.view");
   const sp = await searchParams;
   const today = berlinToday();
   let to = YMD.test(first(sp.to) ?? "") ? first(sp.to)! : today;
@@ -35,7 +35,7 @@ export default async function AuswertungPage({ searchParams }: PageProps<"/auswe
     <div className="page space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div><h1 className="h1">Auswertung</h1><p className="text-sm text-muted-foreground">Verbrauch je Tag und Artikel. Es zählen Buchungen „Verbraucht“{includeWriteOff ? " und „Abgang“" : ""}; stornierte nicht.</p></div>
-        <a href={`/api/export/verbrauch?${qs({ from, to })}`} className="btn-secondary btn-sm"><Download className="size-4" />Excel (CSV)</a>
+        {can(user, "reports.export") && <a href={`/api/export/verbrauch?${qs({ from, to })}`} className="btn-secondary btn-sm"><Download className="size-4" />Excel (CSV)</a>}
       </div>
 
       <div className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1 md:mx-0 md:flex-wrap md:px-0" role="group" aria-label="Zeitraum wählen">

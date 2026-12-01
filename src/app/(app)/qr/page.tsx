@@ -3,14 +3,14 @@ import Link from "next/link";
 import { prisma } from "@/db/prisma";
 import { PrintButton } from "@/components/print-button";
 import { buildTree, flatten, pathName } from "@/lib/domain/tree";
-import { requireUser } from "@/lib/session";
+import { requirePermission } from "@/lib/session";
 import { locationUrl, qrSvg } from "@/services/qr";
 
 export const metadata = { title: "QR-Etiketten" };
 
 /** Druckseite: ein Etikett je Lagerort (QR öffnet den Ort in der App). `?ids=a,b` oder `?sites=1` (nur Räume) schränkt ein. */
 export default async function QrPage({ searchParams }: PageProps<"/qr">) {
-  await requireUser();
+  await requirePermission("locations.qr");
   const sp = await searchParams;
   const locations = await prisma.location.findMany();
   const idsParam = typeof sp.ids === "string" ? sp.ids.split(",").filter((x) => /^[0-9a-f-]{36}$/.test(x)) : [];

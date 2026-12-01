@@ -30,7 +30,7 @@ test("Zugang gewährt: Rolle und Name aus der Antwort, Schlüssel nur im Header"
     return { ok: true, status: 200, json: async () => ({ hasAccess: true, role: "VIEWER", permissions: [], user }) };
   };
   const r = await queryHubAccess(cfg, { oid: "o1", email: "a@b.de" }, f as never);
-  assert.deepEqual(r, { status: "granted", role: "VIEWER", email: "a@b.de", displayName: "Anna" });
+  assert.deepEqual(r, { status: "granted", role: "VIEWER", permissions: [], email: "a@b.de", displayName: "Anna" });
   assert.equal(seen!.auth, "Bearer k");
   assert.ok(seen!.url.startsWith("https://hub.example/api/v1/access?tool=logistik&oid=o1") && !seen!.url.includes("apiKey") && !/[?&]key=/.test(seen!.url));
 });
@@ -50,11 +50,19 @@ test("Hub-Ausfall (401, 500, Netzfehler, Müll, Timeout): fail closed beim Login
   assert.equal((await queryHubAccess(cfg, {}, reply(200, {}) as never)).status, "unavailable");
 });
 
-test("Nachsync: Zugang weg = sperren, Rolle anders = übernehmen, Hub weg = nichts", () => {
-  assert.deepEqual(decideResync({ status: "denied" }, "MEMBER"), { action: "deactivate" });
-  assert.deepEqual(decideResync({ status: "granted", role: "ADMIN", email: null, displayName: null }, "MEMBER"), { action: "setRole", role: "ADMIN" });
-  assert.deepEqual(decideResync({ status: "granted", role: "MEMBER", email: null, displayName: null }, "MEMBER"), { action: "none" });
-  assert.deepEqual(decideResync({ status: "unavailable" }, "VIEWER"), { action: "none" });
+const cur = (role: "ADMIN" | "MEMBER" | "VIEWER", permissions: string[] | null = null) => ({ role, permissions });
+const grant = (role: "ADMIN" | "MEMBER" | "VIEWER", permissions: string[] | null) => ({ status: "granted" as const, role, permissions, email: null, displayName: null });
+
+test("Nachsync: Zugang weg = sperren, Rolle oder Rechte anders = übernehmen, Hub weg = nichts", () => {
+  assert.deepEqual(decideResync({ status: "denied" }, cur("MEMBER")), { action: "deactivate" });
+  assert.deepEqual(decideResync(grant("ADMIN", null), cur("MEMBER")), { action: "update", role: "ADMIN", permissions: null });
+  assert.deepEqual(decideResync(grant("MEMBER", null), cur("MEMBER")), { action: "none" });
+  assert.deepEqual(decideResync({ status: "unavailable" }, cur("VIEWER")), { action: "none" });
+  // Rechte: Entzug eines Einzelrechts wird übernommen, gleiche Menge (andere Reihenfolge) nicht
+  assert.deepEqual(decideResync(grant("MEMBER", ["a"]), cur("MEMBER", ["a", "b"])), { action: "update", role: "MEMBER", permissions: ["a"] });
+  assert.deepEqual(decideResync(grant("MEMBER", ["b", "a"]), cur("MEMBER", ["a", "b"])), { action: "none" });
+  // Erstmals Rechte bekommen (vorher null) = Änderung
+  assert.deepEqual(decideResync(grant("MEMBER", ["a"]), cur("MEMBER", null)), { action: "update", role: "MEMBER", permissions: ["a"] });
 });
 
 test("Schalter aus: keine Konfiguration, also kein Hub-Aufruf (altes Verhalten)", () => {

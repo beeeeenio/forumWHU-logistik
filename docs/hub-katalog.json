@@ -1,0 +1,601 @@
+{
+  "roles": [
+    {
+      "key": "ADMIN",
+      "label": "Administrator",
+      "all": true
+    },
+    {
+      "key": "MEMBER",
+      "label": "Mitglied"
+    },
+    {
+      "key": "VIEWER",
+      "label": "Betrachter"
+    }
+  ],
+  "groups": [
+    {
+      "title": "Lage und Bestand",
+      "items": [
+        {
+          "key": "stock.view",
+          "label": "Lagebericht ansehen",
+          "hint": "Die Seite Lage: wo liegt wie viel von welchem Artikel.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "stock.export",
+          "label": "Bestand als Excel herunterladen",
+          "hint": "Den aktuellen Bestand je Ort und Artikel als Tabelle speichern.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "alerts.view",
+          "label": "Warnungen ansehen",
+          "hint": "Hinweise zu Mindestbestand, Kühlung und Minusbeständen auf der Lage-Seite.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Artikel",
+      "items": [
+        {
+          "key": "articles.view",
+          "label": "Artikel ansehen",
+          "hint": "Artikelseite mit Bestand je Ort und Buchungsverlauf.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "articles.create",
+          "label": "Artikel anlegen",
+          "hint": "Neue Artikel in den Stammdaten oder direkt beim Buchen anlegen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "articles.edit",
+          "label": "Artikel ändern",
+          "hint": "Name, Einheit, Pfand, Kühlung und Mindestbestand eines Artikels ändern.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "articles.archive",
+          "label": "Artikel archivieren und wiederherstellen",
+          "hint": "Nicht mehr benötigte Artikel ausblenden und wieder einblenden.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "articles.delete",
+          "label": "Artikel endgültig löschen",
+          "hint": "Nur möglich, solange noch nie etwas damit gebucht wurde.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Lieferanten",
+      "items": [
+        {
+          "key": "suppliers.view",
+          "label": "Lieferanten ansehen",
+          "hint": "Die Lieferantenliste in den Stammdaten.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "suppliers.create",
+          "label": "Lieferanten anlegen",
+          "hint": "Neue Lieferanten in den Stammdaten anlegen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "suppliers.edit",
+          "label": "Lieferanten ändern",
+          "hint": "Name und Notiz eines Lieferanten ändern.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "suppliers.archive",
+          "label": "Lieferanten archivieren",
+          "hint": "Nicht mehr benötigte Lieferanten ausblenden.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "suppliers.delete",
+          "label": "Lieferanten endgültig löschen",
+          "hint": "Nur möglich, solange noch nie etwas damit gebucht wurde.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Lagerorte",
+      "items": [
+        {
+          "key": "locations.view",
+          "label": "Lagerorte ansehen",
+          "hint": "Ortsseiten mit Inhalt und Buchungsverlauf sowie die Ortsliste in den Stammdaten.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "locations.create",
+          "label": "Lagerorte anlegen",
+          "hint": "Neue Orte anlegen, auch die Standard-Orte beim ersten Start.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "locations.edit",
+          "label": "Lagerorte ändern",
+          "hint": "Name, Kurzcode, Ebene, Kühlung und Reihenfolge eines Ortes ändern.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "locations.archive",
+          "label": "Lagerorte archivieren und wiederherstellen",
+          "hint": "Nicht mehr benötigte Orte ausblenden und wieder einblenden.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "locations.delete",
+          "label": "Lagerorte endgültig löschen",
+          "hint": "Nur möglich, solange noch nie etwas dort gebucht wurde.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "locations.qr",
+          "label": "QR-Etiketten drucken",
+          "hint": "Etiketten für Türen und Regale ausdrucken.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Buchungen erfassen",
+      "items": [
+        {
+          "key": "movements.receive",
+          "label": "Eingang buchen",
+          "hint": "Ware, die ankommt, einlagern. Dabei wird ein neuer Lieferant bei Bedarf automatisch angelegt.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "movements.transfer",
+          "label": "Umlagern",
+          "hint": "Ware oder Leergut von einem Ort an einen anderen bringen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "movements.consume",
+          "label": "Verbrauch buchen",
+          "hint": "Verbrauchte Ware abbuchen (bei Pfandartikeln wird aus voll leer).",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "movements.return",
+          "label": "Leergut zurückgeben",
+          "hint": "Leergut aus dem System nehmen (Pfand zurück, Getränkemarkt, Lieferant).",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "movements.writeoff",
+          "label": "Abgang buchen",
+          "hint": "Ware ausbuchen, die entsorgt, kaputt, verloren oder zurückgegeben wurde.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "movements.adjust",
+          "label": "Bestand korrigieren",
+          "hint": "Einen Bestand auf eine gezählte Menge setzen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "movements.backdate",
+          "label": "Mit anderem Zeitpunkt buchen",
+          "hint": "Buchungen mit einem früheren Datum und einer früheren Uhrzeit erfassen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "movements.force",
+          "label": "Trotz zu wenig Bestand buchen",
+          "hint": "Eine Buchung bestätigen, obwohl der Bestand dafür nicht reicht.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "movements.quick",
+          "label": "Schnellerfassung nutzen",
+          "hint": "Buchungen per Text oder Diktat vorschlagen lassen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "movements.void",
+          "label": "Buchungen stornieren",
+          "hint": "Beliebige Buchungen im Journal oder Verlauf stornieren.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "movements.undo",
+          "label": "Eigene Buchung direkt rückgängig machen",
+          "hint": "Gerade erfasste Buchungen in den ersten Minuten zurücknehmen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Plan",
+      "items": [
+        {
+          "key": "plans.view",
+          "label": "Plan ansehen",
+          "hint": "Geplante Lieferungen und Umlagerungen mit Terminen.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "plans.create",
+          "label": "Plan anlegen",
+          "hint": "Eine geplante Lieferung oder Umlagerung eintragen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "plans.complete",
+          "label": "Plan als erledigt buchen",
+          "hint": "Einen Plan abhaken und dabei die Buchung auslösen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "plans.cancel",
+          "label": "Plan absagen",
+          "hint": "Einen Plan absagen, ohne zu buchen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "plans.delete",
+          "label": "Plan löschen",
+          "hint": "Einen Plan ganz entfernen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Leergut und Pfand",
+      "items": [
+        {
+          "key": "deposit.view",
+          "label": "Leergut und Pfand ansehen",
+          "hint": "Übersicht über Leergut je Ort und den Pfandwert.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Inventur",
+      "items": [
+        {
+          "key": "inventory.history",
+          "label": "Inventurverlauf ansehen",
+          "hint": "Frühere Zählungen und ihre Korrekturen.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "inventory.count",
+          "label": "Inventur durchführen",
+          "hint": "Einen Raum zählen und die Abweichungen buchen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "inventory.void",
+          "label": "Inventur zurücknehmen",
+          "hint": "Eine ganze Zählung oder einzelne Korrekturen daraus stornieren.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Journal und Auswertung",
+      "items": [
+        {
+          "key": "journal.view",
+          "label": "Journal ansehen",
+          "hint": "Alle Buchungen mit Filtern.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "journal.export",
+          "label": "Journal als Excel herunterladen",
+          "hint": "Die gefilterten Buchungen als Tabelle speichern.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "reports.view",
+          "label": "Auswertung ansehen",
+          "hint": "Verbrauch je Tag und Artikel.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "reports.export",
+          "label": "Verbrauch als Excel herunterladen",
+          "hint": "Die Auswertung als Tabelle speichern.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Excel-Import",
+      "items": [
+        {
+          "key": "imports.template",
+          "label": "Importvorlagen herunterladen",
+          "hint": "Leere Vorlagen für die Importe.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "imports.stock",
+          "label": "Bestand aus Excel importieren",
+          "hint": "Anfangsbestand oder Zähllisten hochladen, prüfen und übernehmen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "imports.articles",
+          "label": "Artikel aus Excel importieren",
+          "hint": "Artikelstamm hochladen, prüfen und übernehmen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "imports.locations",
+          "label": "Lagerorte aus Excel importieren",
+          "hint": "Orte hochladen, prüfen und übernehmen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "imports.suppliers",
+          "label": "Lieferanten aus Excel importieren",
+          "hint": "Lieferanten hochladen, prüfen und übernehmen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Anhänge",
+      "items": [
+        {
+          "key": "attachments.view",
+          "label": "Anhänge ansehen",
+          "hint": "Fotos und PDFs an Buchungen öffnen.",
+          "defaultRoles": [
+            "MEMBER",
+            "VIEWER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "attachments.add",
+          "label": "Anhänge hinzufügen",
+          "hint": "Fotos oder PDFs an eine Buchung hängen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "attachments.remove",
+          "label": "Anhänge entfernen",
+          "hint": "Fotos oder PDFs von einer Buchung löschen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Personen",
+      "items": [
+        {
+          "key": "users.view",
+          "label": "Personenseite ansehen",
+          "hint": "Die Seite Personen (bei aktivem Hub nur der Hinweis auf den Hub).",
+          "defaultRoles": [
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "users.audit",
+          "label": "Protokoll ansehen",
+          "hint": "Die letzten Ereignisse auf der Personenseite.",
+          "defaultRoles": [
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "users.create",
+          "label": "Personen eintragen",
+          "hint": "Neue Personen mit E-Mail-Adresse und Rolle eintragen.",
+          "defaultRoles": [
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "users.role",
+          "label": "Rollen ändern",
+          "hint": "Die Rolle einer Person ändern.",
+          "defaultRoles": [
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "users.deactivate",
+          "label": "Personen sperren und entsperren",
+          "hint": "Den Zugang einer Person sperren oder wieder öffnen.",
+          "defaultRoles": [
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "users.signout",
+          "label": "Personen überall abmelden",
+          "hint": "Alle Sitzungen einer Person beenden.",
+          "defaultRoles": [
+            "ADMIN"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -3,16 +3,16 @@ import { Empty } from "@/components/stock-ui";
 import { pathName } from "@/lib/domain/tree";
 import { fmtEuro, fmtQty } from "@/lib/format";
 import { buchenHref } from "@/lib/links";
-import { canWrite } from "@/lib/roles";
-import { requireUser } from "@/lib/session";
+import { can, requirePermission } from "@/lib/session";
 import { getPfand } from "@/services/reports";
 
 export const metadata = { title: "Leergut & Pfand" };
 
 export default async function PfandPage() {
-  const user = await requireUser();
+  const user = await requirePermission("deposit.view");
   const { lines, locations } = await getPfand();
-  const writer = canWrite(user.role);
+  const canTransfer = can(user, "movements.transfer");
+  const canReturn = can(user, "movements.return");
   const emptyValue = lines.reduce((s, l) => s + Math.max(l.empty, 0) * l.article.depositCents, 0);
   const circulating = lines.reduce((s, l) => s + (Math.max(l.full, 0) + Math.max(l.empty, 0)) * l.article.depositCents, 0);
   const missingDeposit = lines.filter((l) => l.article.depositCents === 0 && (l.full || l.empty));
@@ -51,7 +51,7 @@ export default async function PfandPage() {
                         <li key={e.locationId} className="flex flex-wrap items-center justify-between gap-2 py-2">
                           <Link href={`/orte/${e.locationId}`} className="inline-flex min-h-11 items-center text-heading hover:underline">{pathName(locations, e.locationId)}</Link>
                           <span className="flex items-center gap-2"><strong className={e.quantity < 0 ? "text-danger" : "text-heading"}>{fmtQty(e.quantity, l.article.unit)}</strong>
-                            {writer && e.quantity > 0 && <><Link href={buchenHref({ kind: "TRANSFER", article: l.article.id, from: e.locationId, state: "EMPTY", qty: e.quantity })} className="btn-secondary btn-sm">Umlagern</Link><Link href={buchenHref({ kind: "RETURN", article: l.article.id, from: e.locationId, qty: e.quantity })} className="btn-secondary btn-sm">Pfand zurück</Link></>}
+                            {e.quantity > 0 && <>{canTransfer && <Link href={buchenHref({ kind: "TRANSFER", article: l.article.id, from: e.locationId, state: "EMPTY", qty: e.quantity })} className="btn-secondary btn-sm">Umlagern</Link>}{canReturn && <Link href={buchenHref({ kind: "RETURN", article: l.article.id, from: e.locationId, qty: e.quantity })} className="btn-secondary btn-sm">Pfand zurück</Link>}</>}
                           </span>
                         </li>
                       ))}

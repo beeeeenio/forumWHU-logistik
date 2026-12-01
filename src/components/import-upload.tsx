@@ -7,10 +7,10 @@ import { IMPORT_KINDS, IMPORT_KIND_LIST, type ImportKind } from "@/lib/import/fi
 import { cn } from "@/lib/utils";
 
 /** Schritt 1: Art wählen und Datei hochladen (.xlsx oder .csv). Danach folgt die Spaltenzuordnung. */
-export function ImportUpload() {
+export function ImportUpload({ allowed, canTemplate }: { allowed: ImportKind[]; canTemplate: boolean }) {
   const router = useRouter();
   const input = useRef<HTMLInputElement>(null);
-  const [kind, setKind] = useState<ImportKind>("stock");
+  const [kind, setKind] = useState<ImportKind>(allowed[0] ?? "stock");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -29,11 +29,11 @@ export function ImportUpload() {
     <div className="space-y-4">
       <fieldset className="grid gap-3 sm:grid-cols-2">
         <legend className="label mb-2">Was möchtest du importieren?</legend>
-        {IMPORT_KIND_LIST.map((k) => (
+        {IMPORT_KIND_LIST.filter((k) => allowed.includes(k)).map((k) => (
           <label key={k} className={cn("card flex cursor-pointer flex-col gap-1 p-4", kind === k && "border-primary ring-2 ring-primary/40")}>
             <span className="flex items-center gap-2 font-medium text-heading"><input type="radio" name="kind" checked={kind === k} onChange={() => setKind(k)} className="size-4" />{IMPORT_KINDS[k].label}</span>
             <span className="text-sm text-muted-foreground">{IMPORT_KINDS[k].help}</span>
-            <a href={`/api/import/template?kind=${k}`} className="mt-1 text-sm underline" onClick={(e) => e.stopPropagation()}>Vorlage (CSV) herunterladen</a>
+            {canTemplate && <a href={`/api/import/template?kind=${k}`} className="mt-1 text-sm underline" onClick={(e) => e.stopPropagation()}>Vorlage (CSV) herunterladen</a>}
           </label>
         ))}
       </fieldset>

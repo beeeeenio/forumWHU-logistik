@@ -7,8 +7,8 @@ import { ArticleLink, Empty, Qty } from "@/components/stock-ui";
 import { StockActions } from "@/components/stock-actions";
 import { descendantIds, isCooled, pathName } from "@/lib/domain/tree";
 import { buchenHref } from "@/lib/links";
-import { canWrite } from "@/lib/roles";
-import { requireUser } from "@/lib/session";
+import { can, requirePermission } from "@/lib/session";
+import { movementUi, stockUi } from "@/lib/ui-access";
 import { fmtRelativeDay } from "@/lib/time";
 import { fmtQty } from "@/lib/format";
 import { JOURNAL_INCLUDE, getLocationStock } from "@/services/reports";
@@ -20,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/orte/[id]">) {
 }
 
 export default async function OrtPage({ params }: PageProps<"/orte/[id]">) {
-  const user = await requireUser();
+  const user = await requirePermission("locations.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const loc = await prisma.location.findUnique({ where: { id } });
@@ -31,7 +31,8 @@ export default async function OrtPage({ params }: PageProps<"/orte/[id]">) {
     prisma.plan.findMany({ where: { status: "OPEN", OR: [{ toLocationId: { in: ids } }, { fromLocationId: { in: ids } }] }, orderBy: { dueAt: "asc" }, include: { article: true, fromLocation: true, toLocation: true } }),
     prisma.movement.findMany({ where: { OR: [{ fromLocationId: { in: ids } }, { toLocationId: { in: ids } }] }, orderBy: [{ occurredAt: "desc" }, { createdAt: "desc" }], take: 10, include: JOURNAL_INCLUDE }),
   ]);
-  const writer = canWrite(user.role);
+  const mui = movementUi(user);
+  const sui = stockUi(user);
   const cold = isCooled(locations, id);
   const children = locations.filter((l) => l.parentId === id && !l.archivedAt);
   const grouped = new Map<string, typeof lines>();
@@ -49,7 +50,7 @@ export default async function OrtPage({ params }: PageProps<"/orte/[id]">) {
           {loc.archivedAt && <span className="chip-warn">archiviert</span>}
         </div>
         {loc.note && <p className="mt-1 text-sm text-muted-foreground">{loc.note}</p>}
-        {writer && <div className="mt-3 flex flex-wrap gap-2"><Link href={buchenHref({ kind: "RECEIPT", to: id })} className="btn-primary btn-sm"><Plus className="size-4" />Eingang hier</Link><Link href={buchenHref({ kind: "TRANSFER", to: id })} className="btn-secondary btn-sm">Hierher umlagern</Link><Link href={`/inventur/${id}`} className="btn-secondary btn-sm">Inventur hier</Link><Link href={`/qr?ids=${id}`} className="btn-secondary btn-sm">QR-Etikett</Link></div>}
+        <div className="mt-3 flex flex-wrap gap-2">{can(user, "movements.receive") && <Link href={buchenHref({ kind: "RECEIPT", to: id })} className="btn-primary btn-sm"><Plus className="size-4" />Eingang hier</Link>}{sui.transfer && <Link href={buchenHref({ kind: "TRANSFER", to: id })} className="btn-secondary btn-sm">Hierher umlagern</Link>}{can(user, "inventory.count") && <Link href={`/inventur/${id}`} className="btn-secondary btn-sm">Inventur hier</Link>}{can(user, "locations.qr") && <Link href={`/qr?ids=${id}`} className="btn-secondary btn-sm">QR-Etikett</Link>}</div>
       </div>
 
       {children.length > 0 && (
@@ -69,10 +70,10 @@ export default async function OrtPage({ params }: PageProps<"/orte/[id]">) {
                 return (
                   <li key={a.id} className="space-y-2 py-3">
                     <div className="flex items-center justify-between gap-3"><ArticleLink article={a} cold={isCooled(locations, lid)} /><Qty article={a} full={full} empty={empty} /></div>
-                    {writer && (
+                    {(sui.transfer || sui.consume || sui.return || sui.adjust) && (
                       <div className="space-y-1.5">
-                        {full !== 0 && <StockActions articleId={a.id} locationId={lid} state="FULL" quantity={full} returnable={a.returnable} />}
-                        {empty !== 0 && <StockActions articleId={a.id} locationId={lid} state="EMPTY" quantity={empty} returnable={a.returnable} />}
+                        {full !== 0 && <StockActions articleId={a.id} locationId={lid} state="FULL" quantity={full} returnable={a.returnable} ui={sui} />}
+                        {empty !== 0 && <StockActions articleId={a.id} locationId={lid} state="EMPTY" quantity={empty} returnable={a.returnable} ui={sui} />}
                       </div>
                     )}
                   </li>
@@ -99,7 +100,7 @@ export default async function OrtPage({ params }: PageProps<"/orte/[id]">) {
 
       <section className="space-y-3">
         <div className="flex items-center justify-between"><h2 className="text-xl">Zuletzt hier gebucht</h2><Link href={`/journal?location=${id}`} className="inline-flex min-h-11 items-center px-2 text-sm underline">Alle</Link></div>
-        {moves.length === 0 ? <p className="text-sm text-muted-foreground">Noch keine Buchungen.</p> : <ul className="space-y-3">{moves.map((m) => <MovementRow key={m.id} m={m} locations={locations} canWrite={writer} copyHref={buchenHref({ copy: m.id })} />)}</ul>}
+        {moves.length === 0 ? <p className="text-sm text-muted-foreground">Noch keine Buchungen.</p> : <ul className="space-y-3">{moves.map((m) => <MovementRow key={m.id} m={m} locations={locations} ui={mui} copyHref={buchenHref({ copy: m.id })} />)}</ul>}
       </section>
     </div>
   );

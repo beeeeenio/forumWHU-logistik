@@ -14,8 +14,7 @@ export const ROLE_HELP: Record<Role, string> = {
   VIEWER: "Nur ansehen",
 };
 
-export const canWrite = (role: Role): boolean => role === "ADMIN" || role === "MEMBER";
-export const isAdmin = (role: Role): boolean => role === "ADMIN";
+// Berechtigungen prüft nur src/lib/permissions.ts (hasPermission / can in session.ts), nie direkte Rollenvergleiche.
 
 export function isRole(value: unknown): value is Role {
   return value === "ADMIN" || value === "MEMBER" || value === "VIEWER";

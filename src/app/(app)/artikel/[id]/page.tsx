@@ -8,8 +8,8 @@ import { StockActions } from "@/components/stock-actions";
 import { isCooled, pathName } from "@/lib/domain/tree";
 import { fmtEuro, fmtQty } from "@/lib/format";
 import { buchenHref } from "@/lib/links";
-import { canWrite } from "@/lib/roles";
-import { requireUser } from "@/lib/session";
+import { can, requirePermission } from "@/lib/session";
+import { movementUi, stockUi } from "@/lib/ui-access";
 import { fmtRelativeDay } from "@/lib/time";
 import { getArticleOverview } from "@/services/reports";
 
@@ -20,12 +20,13 @@ export async function generateMetadata({ params }: PageProps<"/artikel/[id]">) {
 }
 
 export default async function ArtikelPage({ params }: PageProps<"/artikel/[id]">) {
-  const user = await requireUser();
+  const user = await requirePermission("articles.view");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const { article, rows, locations, moves, plans } = await getArticleOverview(id);
   if (!article) notFound();
-  const writer = canWrite(user.role);
+  const mui = movementUi(user);
+  const sui = stockUi(user);
   const full = rows.filter((r) => r.state === "FULL").reduce((s, r) => s + r.quantity, 0);
   const empty = rows.filter((r) => r.state === "EMPTY").reduce((s, r) => s + r.quantity, 0);
   const sorted = [...rows].sort((a, b) => pathName(locations, a.locationId).localeCompare(pathName(locations, b.locationId), "de") || a.state.localeCompare(b.state));
@@ -42,7 +43,7 @@ export default async function ArtikelPage({ params }: PageProps<"/artikel/[id]">
           {article.archivedAt && <span className="chip-warn">archiviert</span>}
         </div>
         {article.note && <p className="mt-1 text-sm text-muted-foreground">{article.note}</p>}
-        {writer && !article.archivedAt && <div className="mt-3 flex flex-wrap gap-2"><Link href={buchenHref({ kind: "RECEIPT", article: id })} className="btn-primary btn-sm">Eingang</Link><Link href={buchenHref({ kind: "TRANSFER", article: id })} className="btn-secondary btn-sm">Umlagern</Link></div>}
+        {!article.archivedAt && (can(user, "movements.receive") || sui.transfer) && <div className="mt-3 flex flex-wrap gap-2">{can(user, "movements.receive") && <Link href={buchenHref({ kind: "RECEIPT", article: id })} className="btn-primary btn-sm">Eingang</Link>}{sui.transfer && <Link href={buchenHref({ kind: "TRANSFER", article: id })} className="btn-secondary btn-sm">Umlagern</Link>}</div>}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:max-w-md">
@@ -60,7 +61,7 @@ export default async function ArtikelPage({ params }: PageProps<"/artikel/[id]">
                   <Link href={`/orte/${r.locationId}`} className="flex min-h-11 items-center gap-1.5 font-medium text-heading hover:underline">{pathName(locations, r.locationId)}{!isCooled(locations, r.locationId) && article.needsCooling && <span className="chip-warn">ungekühlt</span>}</Link>
                   <span className={r.quantity < 0 ? "font-semibold text-danger" : "font-semibold text-heading"}>{fmtQty(r.quantity, article.unit)} {article.returnable ? (r.state === "FULL" ? "voll" : "leer") : ""}</span>
                 </div>
-                {writer && <StockActions articleId={id} locationId={r.locationId} state={r.state} quantity={r.quantity} returnable={article.returnable} />}
+                <StockActions articleId={id} locationId={r.locationId} state={r.state} quantity={r.quantity} returnable={article.returnable} ui={sui} />
               </li>
             ))}
           </ul>
@@ -81,7 +82,7 @@ export default async function ArtikelPage({ params }: PageProps<"/artikel/[id]">
 
       <section className="space-y-3">
         <div className="flex items-center justify-between"><h2 className="text-xl">Verlauf</h2><Link href={`/journal?article=${id}`} className="inline-flex min-h-11 items-center px-2 text-sm underline">Alle</Link></div>
-        {moves.length === 0 ? <p className="text-sm text-muted-foreground">Noch keine Buchungen.</p> : <ul className="space-y-3">{moves.map((m) => <MovementRow key={m.id} m={m} locations={locations} canWrite={writer} copyHref={buchenHref({ copy: m.id })} />)}</ul>}
+        {moves.length === 0 ? <p className="text-sm text-muted-foreground">Noch keine Buchungen.</p> : <ul className="space-y-3">{moves.map((m) => <MovementRow key={m.id} m={m} locations={locations} ui={mui} copyHref={buchenHref({ copy: m.id })} />)}</ul>}
       </section>
     </div>
   );

@@ -5,11 +5,11 @@ import { addAttachment } from "@/services/attachments";
 
 export const dynamic = "force-dynamic";
 
-/** Foto/PDF an eine Buchung hängen (multipart, Feld „file“). Nur Mitglieder/Admins, nur von der eigenen Seite. */
+/** Foto/PDF an eine Buchung hängen (multipart, Feld „file“). Nur mit dem Recht „Anhänge hinzufügen“, nur von der eigenen Seite. */
 export async function POST(req: NextRequest, ctx: RouteContext<"/api/movements/[id]/attachments">) {
   const origin = req.headers.get("origin");
   if (origin && origin !== new URL(process.env.APP_URL!).origin) return NextResponse.json({ error: "Nicht erlaubt." }, { status: 403 });
-  const user = await actionUser("write");
+  const user = await actionUser("attachments.add");
   if (!user) return NextResponse.json({ error: "Nicht angemeldet oder keine Berechtigung." }, { status: 401 });
   const { id } = await ctx.params;
   if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.json({ error: "Buchung nicht gefunden." }, { status: 404 });

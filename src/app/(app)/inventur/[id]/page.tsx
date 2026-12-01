@@ -5,13 +5,13 @@ import { InventoryRuns } from "@/components/inventory-runs";
 import { listInventories } from "@/services/inventory";
 import { InventoryForm, type InvRow } from "@/components/inventory-form";
 import { pathName } from "@/lib/domain/tree";
-import { requireWriter } from "@/lib/session";
+import { can, requirePermission } from "@/lib/session";
 import { stockRows } from "@/services/stock";
 
 export const metadata = { title: "Inventur" };
 
 export default async function InventurOrtPage({ params }: PageProps<"/inventur/[id]">) {
-  await requireWriter();
+  const user = await requirePermission("inventory.count");
   const { id } = await params;
   if (!/^[0-9a-f-]{36}$/.test(id)) notFound();
   const loc = await prisma.location.findUnique({ where: { id } });
@@ -40,7 +40,7 @@ export default async function InventurOrtPage({ params }: PageProps<"/inventur/[
         {children.length > 0 && <p className="mt-2 text-sm">Unterorte separat zählen: {children.map((c) => <Link key={c.id} href={`/inventur/${c.id}`} className="mr-2 underline">{c.name}</Link>)}</p>}
       </div>
       <InventoryForm key={id} locationId={id} locationName={loc.name} initial={initial} articles={articles.map((a) => ({ id: a.id, name: a.name, unit: a.unit, returnable: a.returnable }))} />
-      <section className="space-y-3 pt-4"><h2 className="text-xl">Letzte Inventuren hier</h2><InventoryRuns runs={runs} canWrite showLocation={false} /></section>
+      <section className="space-y-3 pt-4"><h2 className="text-xl">Letzte Inventuren hier</h2><InventoryRuns runs={runs} canVoid={can(user, "inventory.void")} showLocation={false} /></section>
     </div>
   );
 }

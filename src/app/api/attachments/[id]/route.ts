@@ -1,13 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { prisma } from "@/db/prisma";
-import { actionUser, getSessionUser } from "@/lib/session";
+import { actionUser } from "@/lib/session";
 import { removeAttachment } from "@/services/attachments";
 
 export const dynamic = "force-dynamic";
 
 /** Anhang ansehen/herunterladen: nur angemeldete Personen; Typ aus den geprüften Bytes, nie ausführbar (nosniff + sandbox). */
 export async function GET(_req: NextRequest, ctx: RouteContext<"/api/attachments/[id]">) {
-  if (!(await getSessionUser())) return new NextResponse("Nicht angemeldet", { status: 401 });
+  if (!(await actionUser("attachments.view"))) return new NextResponse("Nicht angemeldet oder keine Berechtigung", { status: 401 });
   const { id } = await ctx.params;
   if (!/^[0-9a-f-]{36}$/.test(id)) return new NextResponse("Nicht gefunden", { status: 404 });
   const a = await prisma.movementAttachment.findUnique({ where: { id } });
@@ -27,7 +27,7 @@ export async function GET(_req: NextRequest, ctx: RouteContext<"/api/attachments
 export async function DELETE(req: NextRequest, ctx: RouteContext<"/api/attachments/[id]">) {
   const origin = req.headers.get("origin");
   if (origin && origin !== new URL(process.env.APP_URL!).origin) return NextResponse.json({ error: "Nicht erlaubt." }, { status: 403 });
-  const user = await actionUser("write");
+  const user = await actionUser("attachments.remove");
   if (!user) return NextResponse.json({ error: "Keine Berechtigung." }, { status: 401 });
   const { id } = await ctx.params;
   if (!/^[0-9a-f-]{36}$/.test(id)) return NextResponse.json({ error: "Nicht gefunden." }, { status: 404 });
