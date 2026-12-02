@@ -4,7 +4,8 @@
 name: logistik
 
 x-app-env: &app-env
-  DATABASE_URL: postgresql://logistik:${POSTGRES_PASSWORD:?fehlt}@db:5432/${POSTGRES_DB:-logistik}
+  # App-Rolle ohne Superuser (siehe docs/DB_ROLLEN.md). Ohne APP_DB_* in .env gilt wie bisher der Benutzer logistik (Rückfall).
+  DATABASE_URL: postgresql://${APP_DB_USER:-logistik}:${APP_DB_PASSWORD:-${POSTGRES_PASSWORD:?fehlt}}@db:5432/${POSTGRES_DB:-logistik}
   APP_URL: ${APP_URL:?fehlt}
   SESSION_SECRET: ${SESSION_SECRET:?fehlt}
   SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
@@ -58,7 +59,10 @@ services:
     image: logistik:local
     profiles: ["tools"]
     command: ["node_modules/.bin/prisma", "migrate", "deploy"]
-    environment: *app-env
+    # Migrationen laufen als Eigentümer (logistik_owner), nicht als App-Rolle; ohne OWNER_DB_* wie bisher als logistik
+    environment:
+      <<: *app-env
+      DATABASE_URL: postgresql://${OWNER_DB_USER:-logistik}:${OWNER_DB_PASSWORD:-${POSTGRES_PASSWORD:?fehlt}}@db:5432/${POSTGRES_DB:-logistik}
     depends_on: { db: { condition: service_healthy } }
     networks: [internal]
 
