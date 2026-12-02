@@ -1,4 +1,4 @@
-import { ChartColumn, FileUp, ClipboardCheck, LogOut, QrCode, ScrollText, Settings2, Users } from "lucide-react";
+import { ChartColumn, FileUp, ClipboardCheck, LogOut, QrCode, ScrollText, Settings2, SlidersHorizontal, Users } from "lucide-react";
 import Link from "next/link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CATALOG_KEYS, IMPORT_KEYS } from "@/lib/permissions";
@@ -16,6 +16,7 @@ export default async function MehrPage() {
     { href: "/qr", label: "QR-Etiketten", help: "Für Türen und Regale ausdrucken", icon: QrCode, show: can(user, "locations.qr") },
     { href: "/journal", label: "Journal", help: "Alle Buchungen, filtern, stornieren, Excel-Export", icon: ScrollText, show: can(user, "journal.view") },
     { href: "/stammdaten", label: "Stammdaten", help: "Lagerorte, Artikel, Lieferanten", icon: Settings2, show: canAny(user, CATALOG_KEYS) },
+    { href: "/tool-einstellungen", label: "Tool-Einstellungen", help: "Events, Kategorien, Einheiten", icon: SlidersHorizontal, show: can(user, "settings.view") },
     { href: "/admin", label: "Personen", help: "Zugänge und Rollen verwalten", icon: Users, show: can(user, "users.view") },
   ].filter((l) => l.show);
   return (

@@ -2,6 +2,7 @@ import { Download } from "lucide-react";
 import Link from "next/link";
 import { prisma } from "@/db/prisma";
 import { MovementRow } from "@/components/movement-row";
+import { EventSelect } from "@/components/event-select";
 import { Empty } from "@/components/stock-ui";
 import { KIND_LABEL, MOVEMENT_KINDS } from "@/lib/domain/rules";
 import { buildTree, flatten, pathName } from "@/lib/domain/tree";
@@ -17,10 +18,11 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
   const user = await requirePermission("journal.view");
   const sp = await searchParams;
   const f = parseJournalFilter(sp);
-  const [{ rows, total, page, pages, locations }, articles, users] = await Promise.all([
+  const [{ rows, total, page, pages, locations }, articles, users, events] = await Promise.all([
     getJournal(f),
     prisma.article.findMany({ orderBy: { name: "asc" } }),
     prisma.user.findMany({ orderBy: { displayName: "asc" } }),
+    prisma.event.findMany({ orderBy: { createdAt: "desc" } }),
   ]);
   const ordered = flatten(buildTree(locations)).map((n) => n.loc);
   const ui = movementUi(user);
@@ -37,12 +39,13 @@ export default async function JournalPage({ searchParams }: PageProps<"/journal"
       </div>
 
       <details className="card px-4 py-1" open={false}>
-        <summary className="font-medium text-heading">Filtern{hasFilter ? ` · ${[f.articleId, f.locationId, f.kind, f.userId, f.fromStr, f.toStr, f.includeVoided ? "x" : ""].filter(Boolean).length} aktiv` : ""}</summary>
+        <summary className="font-medium text-heading">Filtern{hasFilter ? ` · ${[f.articleId, f.locationId, f.kind, f.userId, f.eventId, f.fromStr, f.toStr, f.includeVoided ? "x" : ""].filter(Boolean).length} aktiv` : ""}</summary>
       <form className="grid gap-3 pt-2 pb-4 sm:grid-cols-2 lg:grid-cols-4" role="search" aria-label="Journal filtern">
         <label><span className="label">Artikel</span><select name="article" defaultValue={f.articleId ?? ""} className="field"><option value="">alle</option>{articles.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
         <label><span className="label">Ort</span><select name="location" defaultValue={f.locationId ?? ""} className="field"><option value="">alle</option>{ordered.map((l) => <option key={l.id} value={l.id}>{pathName(locations, l.id)}</option>)}</select></label>
         <label><span className="label">Art</span><select name="kind" defaultValue={f.kind ?? ""} className="field"><option value="">alle</option>{MOVEMENT_KINDS.map((k) => <option key={k} value={k}>{KIND_LABEL[k]}</option>)}</select></label>
         <label><span className="label">Erfasst von</span><select name="user" defaultValue={f.userId ?? ""} className="field"><option value="">alle</option>{users.map((u) => <option key={u.id} value={u.id}>{u.displayName}</option>)}</select></label>
+        <EventSelect events={events} value={f.eventId} />
         <label><span className="label">Von (Datum)</span><input type="date" name="from" defaultValue={f.fromStr} className="field" /></label>
         <label><span className="label">Bis (Datum)</span><input type="date" name="to" defaultValue={f.toStr} className="field" /></label>
         <label className="flex min-h-11 items-center gap-2 text-sm sm:pt-6"><input type="checkbox" name="voided" value="1" defaultChecked={f.includeVoided} className="size-6" />Stornierte zeigen</label>

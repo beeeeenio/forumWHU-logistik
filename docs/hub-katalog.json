@@ -596,6 +596,55 @@
           ]
         }
       ]
+    },
+    {
+      "title": "Tool-Einstellungen",
+      "items": [
+        {
+          "key": "settings.view",
+          "label": "Tool-Einstellungen öffnen",
+          "hint": "Die Seite Tool-Einstellungen mit Events, Kategorien und Einheiten.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "events.manage",
+          "label": "Events verwalten",
+          "hint": "Events anlegen, umbenennen, Zeitraum ändern, archivieren und bestehende Buchungen einem Event zuordnen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "events.switch",
+          "label": "Aktuelles Event wechseln",
+          "hint": "Das aktuelle Event (Kopfzeile) umstellen. Neue Buchungen und Pläne bekommen dieses Event.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "catalog.merge",
+          "label": "Kategorien und Einheiten umbenennen",
+          "hint": "Artikel-Kategorien und Einheiten umbenennen oder zusammenlegen.",
+          "defaultRoles": [
+            "MEMBER",
+            "ADMIN"
+          ]
+        },
+        {
+          "key": "data.wipe",
+          "label": "Alle Daten leeren",
+          "hint": "Löscht einmalig alle Bestandsdaten (Gefahrenzone). Nur Administratoren, nie per Hub-Recht an andere vergebbar.",
+          "defaultRoles": [
+            "ADMIN"
+          ]
+        }
+      ]
     }
   ]
 }

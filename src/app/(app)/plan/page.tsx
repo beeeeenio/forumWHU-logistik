@@ -1,5 +1,7 @@
 import { ArrowRight } from "lucide-react";
 import { prisma } from "@/db/prisma";
+import { EventSelect } from "@/components/event-select";
+import { eventWhere, parseEventParam } from "@/lib/event-filter";
 import { Empty } from "@/components/stock-ui";
 import { PlanActions } from "@/components/plan-actions";
 import { PlanForm } from "@/components/plan-form";
@@ -13,14 +15,16 @@ import { stockRows } from "@/services/stock";
 
 export const metadata = { title: "Plan" };
 
-export default async function PlanPage() {
+export default async function PlanPage({ searchParams }: PageProps<"/plan">) {
   const user = await requirePermission("plans.view");
+  const ev = parseEventParam((await searchParams).event);
   const writer = can(user, "plans.create");
   const [canDone, canCancel, canDelete] = [can(user, "plans.complete"), can(user, "plans.cancel"), can(user, "plans.delete")];
   const now = new Date();
+  const events = await prisma.event.findMany({ orderBy: { createdAt: "desc" } });
   const [plans, done, locations, catalog, rows] = await Promise.all([
-    prisma.plan.findMany({ where: { status: "OPEN" }, orderBy: { dueAt: "asc" }, include: { article: true, fromLocation: true, toLocation: true } }),
-    prisma.plan.findMany({ where: { status: "DONE" }, orderBy: { updatedAt: "desc" }, take: 10, include: { article: true, fromLocation: true, toLocation: true } }),
+    prisma.plan.findMany({ where: { status: "OPEN", ...eventWhere(ev) }, orderBy: { dueAt: "asc" }, include: { article: true, fromLocation: true, toLocation: true } }),
+    prisma.plan.findMany({ where: { status: "DONE", ...eventWhere(ev) }, orderBy: { updatedAt: "desc" }, take: 10, include: { article: true, fromLocation: true, toLocation: true } }),
     prisma.location.findMany(),
     writer ? loadCatalog(false) : Promise.resolve(null),
     stockRows(prisma),
@@ -37,6 +41,7 @@ export default async function PlanPage() {
   return (
     <div className="page space-y-5">
       <div><h1 className="h1">Plan</h1><p className="text-sm text-muted-foreground">Was soll wann wohin? Mit einem Tipp erledigt – das bucht die Umlagerung gleich mit.</p></div>
+      {events.length > 0 && <form className="flex items-end gap-2" role="search" aria-label="Pläne nach Event filtern"><div className="min-w-48"><EventSelect events={events} value={ev} /></div><button className="btn-secondary">Filtern</button></form>}
       {catalog && <PlanForm catalog={catalog} phases={phases} defaultDue={tomorrow8} />}
 
       {plans.length === 0 ? <Empty title="Nichts geplant">Lege Pläne an, z. B. „23 Kisten Wasser aus dem Gewölbekeller ins Kühllager 1 – Frühstück Freitag“.</Empty> : (

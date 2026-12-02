@@ -29,8 +29,18 @@ test("Rollen-Voreinstellung = bisheriges Verhalten (Betrachter nur ansehen, Mitg
   for (const k of ["stock.view", "journal.view", "reports.view", "locations.qr", "deposit.view", "plans.view", "articles.view", "locations.view", "attachments.view", "imports.template", "inventory.history"] as const) assert.equal(hasPermission(user("VIEWER"), k, false), true, k);
   for (const x of PERMISSIONS) {
     assert.equal(hasPermission(user("ADMIN"), x.key, false), true, x.key);
-    assert.equal(hasPermission(user("MEMBER"), x.key, false), !x.key.startsWith("users."), x.key);
+    assert.equal(hasPermission(user("MEMBER"), x.key, false), !x.key.startsWith("users.") && x.key !== "data.wipe", x.key);
   }
+});
+
+test("data.wipe: nur ADMIN, auch nicht per Hub-Recht an andere", () => {
+  assert.equal(hasPermission(user("ADMIN"), "data.wipe", false), true);
+  assert.equal(hasPermission(user("ADMIN", []), "data.wipe", true), true);
+  for (const hub of [false, true]) {
+    assert.equal(hasPermission(user("MEMBER", ["data.wipe"]), "data.wipe", hub), false);
+    assert.equal(hasPermission(user("VIEWER", ["data.wipe"]), "data.wipe", hub), false);
+  }
+  assert.deepEqual(PERMISSIONS.find((x) => x.key === "data.wipe")?.defaultRoles, ["ADMIN"]);
 });
 
 test("Hub aktiv: ADMIN alles, sonst nur gewährte Rechte; Entzug wirkt sofort", () => {

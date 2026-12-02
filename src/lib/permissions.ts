@@ -82,6 +82,12 @@ export const PERMISSIONS = [
   p("Personen", "users.role", "Rollen ändern", "Die Rolle einer Person ändern.", ADMIN),
   p("Personen", "users.deactivate", "Personen sperren und entsperren", "Den Zugang einer Person sperren oder wieder öffnen.", ADMIN),
   p("Personen", "users.signout", "Personen überall abmelden", "Alle Sitzungen einer Person beenden.", ADMIN),
+  // Tool-Einstellungen
+  p("Tool-Einstellungen", "settings.view", "Tool-Einstellungen öffnen", "Die Seite Tool-Einstellungen mit Events, Kategorien und Einheiten.", WRITE),
+  p("Tool-Einstellungen", "events.manage", "Events verwalten", "Events anlegen, umbenennen, Zeitraum ändern, archivieren und bestehende Buchungen einem Event zuordnen.", WRITE),
+  p("Tool-Einstellungen", "events.switch", "Aktuelles Event wechseln", "Das aktuelle Event (Kopfzeile) umstellen. Neue Buchungen und Pläne bekommen dieses Event.", WRITE),
+  p("Tool-Einstellungen", "catalog.merge", "Kategorien und Einheiten umbenennen", "Artikel-Kategorien und Einheiten umbenennen oder zusammenlegen.", WRITE),
+  p("Tool-Einstellungen", "data.wipe", "Alle Daten leeren", "Löscht einmalig alle Bestandsdaten (Gefahrenzone). Nur Administratoren, nie per Hub-Recht an andere vergebbar.", ADMIN),
 ] as const;
 
 export type PermissionKey = (typeof PERMISSIONS)[number]["key"];
@@ -119,6 +125,8 @@ export interface PermissionSubject { role: R; hubPermissions?: unknown }
  * Sonst (Schalter aus oder Spalte leer): bisheriges Verhalten über die Rolle.
  */
 export function hasPermission(user: PermissionSubject, key: PermissionKey, hubActive: boolean): boolean {
+  // Alles leeren: ausschließlich die Rolle ADMIN, nie über Hub-Einzelrechte an andere
+  if (key === "data.wipe") return user.role === "ADMIN";
   if (hubActive) {
     const granted = filterKnownPermissions(user.hubPermissions);
     if (granted) return user.role === "ADMIN" || granted.includes(key);

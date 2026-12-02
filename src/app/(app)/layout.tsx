@@ -1,6 +1,8 @@
 import { LogOut } from "lucide-react";
+import { prisma } from "@/db/prisma";
 import { Brand } from "@/components/brand";
 import { SideNav, TabBar, type NavItem } from "@/components/nav";
+import { EventSwitch } from "@/components/event-switch";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BOOK_KEYS, CATALOG_KEYS, IMPORT_KEYS } from "@/lib/permissions";
 import { ROLE_LABEL } from "@/lib/roles";
@@ -11,6 +13,9 @@ export const dynamic = "force-dynamic";
 export default async function AppLayout({ children }: LayoutProps<"/">) {
   const user = await requireUser();
   const book = canAny(user, BOOK_KEYS);
+  const events = await prisma.event.findMany({ where: { archivedAt: null }, orderBy: { createdAt: "desc" }, select: { id: true, name: true, active: true } });
+  const currentId = events.find((e) => e.active)?.id ?? null;
+  const switchProps = { events: events.map((e) => ({ id: e.id, name: e.name })), currentId, canSwitch: can(user, "events.switch") };
   const side: NavItem[] = [
     ...(can(user, "stock.view") ? [{ href: "/", label: "Lage", icon: "lage" }] : []),
     ...(book ? [{ href: "/buchen", label: "Buchen", icon: "buchen" }] : []),
@@ -21,6 +26,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
     ...(can(user, "journal.view") ? [{ href: "/journal", label: "Journal", icon: "journal" }] : []),
     ...(canAny(user, CATALOG_KEYS) ? [{ href: "/stammdaten", label: "Stammdaten", icon: "stammdaten" }] : []),
     ...(canAny(user, IMPORT_KEYS) ? [{ href: "/import", label: "Excel-Import", icon: "import" }] : []),
+    ...(can(user, "settings.view") ? [{ href: "/tool-einstellungen", label: "Tool-Einstellungen", icon: "einstellungen" }] : []),
     ...(can(user, "users.view") ? [{ href: "/admin", label: "Personen", icon: "admin" }] : []),
   ];
   const tabs: NavItem[] = [
@@ -39,6 +45,7 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
           <SideNav items={side} />
         </div>
         <div className="space-y-3">
+          <EventSwitch {...switchProps} className="block text-xs text-sidebar-fg/80" />
           <ThemeToggle className="inline-flex rounded-xl border border-white/15 bg-white/5 p-1 text-sidebar-fg" />
           <div className="rounded-xl bg-white/5 p-3 text-sidebar-fg">
             <p className="truncate text-sm font-medium text-white">{user.displayName}</p>
@@ -52,7 +59,10 @@ export default async function AppLayout({ children }: LayoutProps<"/">) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="print:hidden sticky top-0 z-20 flex items-center justify-between bg-navy px-4 py-3 md:hidden">
           <Brand tone="navy" height={28} />
-          <span className="text-xs text-sidebar-fg/80">{user.displayName.split(" ")[0]} · {ROLE_LABEL[user.role]}</span>
+          <div className="flex items-center gap-2">
+            <EventSwitch {...switchProps} className="block max-w-40 text-xs text-sidebar-fg/80" />
+            <span className="text-xs text-sidebar-fg/80">{user.displayName.split(" ")[0]}</span>
+          </div>
         </header>
         <main id="inhalt" tabIndex={-1} className="flex-1 outline-none pb-[calc(var(--tabbar-h)+env(safe-area-inset-bottom)+1rem)] md:pb-0">{children}</main>
       </div>

@@ -1,5 +1,8 @@
 import { Download } from "lucide-react";
 import Link from "next/link";
+import { prisma } from "@/db/prisma";
+import { EventSelect } from "@/components/event-select";
+import { parseEventParam } from "@/lib/event-filter";
 import { Empty } from "@/components/stock-ui";
 import { ScrollEnd } from "@/components/scroll-end";
 import { fmtQty } from "@/lib/format";
@@ -22,8 +25,9 @@ export default async function AuswertungPage({ searchParams }: PageProps<"/auswe
   if (from > to) [from, to] = [to, from];
   if (dayRange(from, to, 63).length > 62) from = addDay(to, -61); // höchstens 62 Tage (lesbare Tabelle)
   const includeWriteOff = first(sp.abgang) === "1";
-  const c = await getConsumption(from, to, includeWriteOff);
-  const qs = (p: Record<string, string>) => new URLSearchParams({ ...(includeWriteOff ? { abgang: "1" } : {}), ...p }).toString();
+  const ev = parseEventParam(sp.event);
+  const [c, events] = await Promise.all([getConsumption(from, to, includeWriteOff, ev), prisma.event.findMany({ orderBy: { createdAt: "desc" } })]);
+  const qs = (p: Record<string, string>) => new URLSearchParams({ ...(includeWriteOff ? { abgang: "1" } : {}), ...(ev ? { event: ev } : {}), ...p }).toString();
   const presets = [
     { label: "Heute", from: today, to: today },
     { label: "Letzte 3 Tage", from: addDay(today, -2), to: today },
@@ -43,7 +47,8 @@ export default async function AuswertungPage({ searchParams }: PageProps<"/auswe
       </div>
       <details className="card px-4 py-1" open={!presets.some((p) => p.from === from && p.to === to)}>
         <summary className="font-medium text-heading">Eigener Zeitraum · {from.split("-").reverse().join(".")} – {to.split("-").reverse().join(".")}{includeWriteOff ? " · inkl. Abgang" : ""}</summary>
-        <form className="grid gap-3 pt-2 pb-3 sm:grid-cols-4" aria-label="Eigener Zeitraum">
+        <form className="grid gap-3 pt-2 pb-3 sm:grid-cols-5" aria-label="Eigener Zeitraum">
+          <EventSelect events={events} value={ev} />
           <label><span className="label">Von</span><input type="date" name="from" defaultValue={from} className="field" /></label>
           <label><span className="label">Bis</span><input type="date" name="to" defaultValue={to} className="field" /></label>
           <label className="flex min-h-11 items-center gap-2 text-sm sm:pt-6"><input type="checkbox" name="abgang" value="1" defaultChecked={includeWriteOff} className="size-6" />Abgang mitzählen</label>
