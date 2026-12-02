@@ -15,6 +15,11 @@ x-app-env: &app-env
   MICROSOFT_TENANT_ID: ${MICROSOFT_TENANT_ID:-}
   NOTIFY_WEBHOOK_URL: ${NOTIFY_WEBHOOK_URL:-}
   CRON_SECRET: ${CRON_SECRET:-}
+  # Hub-Anbindung (aus, solange HUB_ACCESS_ENABLED nicht true ist)
+  HUB_ACCESS_ENABLED: ${HUB_ACCESS_ENABLED:-false}
+  HUB_URL: ${HUB_URL:-}
+  HUB_TOOL_KEY: ${HUB_TOOL_KEY:-}
+  HUB_API_KEY: ${HUB_API_KEY:-}
 
 services:
   db:
