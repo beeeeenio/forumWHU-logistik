@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { decideLogin, decideResync, hubConfigFrom, mapHubRole, queryHubAccess } from "../../src/integrations/hub/client.ts";
+import { createHubHealth, decideLogin, decideResync, hubConfigFrom, mapHubRole, queryHubAccess } from "../../src/integrations/hub/client.ts";
 
-const cfg = { url: "https://hub.example", toolKey: "logistik", apiKey: "k" };
+const cfg = { url: "https://hub.example", toolKey: "logistik", apiKey: "k", maxStaleMs: 3_600_000 };
 const reply = (status: number, body: unknown) => async () => ({ ok: status >= 200 && status < 300, status, json: async () => body });
 const user = { id: "u", email: "a@b.de", displayName: "Anna", isHubAdmin: false };
 
@@ -86,4 +86,52 @@ test("Hub-Dienste nutzen die gesperrte Personenverwaltung nicht; diese ist gespe
     const body = users.slice(users.indexOf(`export async function ${fn}`));
     assert.ok(body.slice(0, 400).includes("hubBlock()"), fn);
   }
+});
+
+test("HUB_MAX_STALE_MINUTES: Standard 60, gültige Werte übernommen, Unsinn = Standard", () => {
+  const base = { HUB_ACCESS_ENABLED: "true", HUB_URL: "https://h", HUB_TOOL_KEY: "t", HUB_API_KEY: "k" };
+  assert.equal(hubConfigFrom(base)!.maxStaleMs, 3_600_000);
+  assert.equal(hubConfigFrom({ ...base, HUB_MAX_STALE_MINUTES: "15" })!.maxStaleMs, 900_000);
+  for (const bad of ["0", "-5", "abc", "", "99999"]) assert.equal(hubConfigFrom({ ...base, HUB_MAX_STALE_MINUTES: bad })!.maxStaleMs, 3_600_000, bad);
+});
+
+test("Hub-Ausfall: nach der Obergrenze ohne erfolgreiche Antwort fail closed, jede gültige Antwort setzt zurück", () => {
+  let t = 1_000_000;
+  const h = createHubHealth(() => t, 60 * 60_000);
+  assert.equal(h.isStale(), false); // Neustart = frischer Stand
+  t += 59 * 60_000; h.record({ status: "unavailable" });
+  assert.equal(h.isStale(), false); // kurzer Ausfall: letzter Stand gilt
+  t += 2 * 60_000; h.record({ status: "unavailable", http: 503 });
+  assert.equal(h.isStale(), true); // 61 Minuten still
+  h.record({ status: "denied" }); // auch "kein Zugang" ist eine gültige Hub-Antwort
+  assert.equal(h.isStale(), false);
+  t += 61 * 60_000;
+  assert.equal(h.isStale(), true);
+  h.record({ status: "granted", role: "VIEWER", permissions: null, email: null, displayName: null });
+  assert.equal(h.isStale(), false);
+});
+
+test("HTTP 401: Meldung höchstens einmal pro Stunde; andere Fehler melden nichts", () => {
+  let t = 0;
+  const h = createHubHealth(() => t, 60 * 60_000);
+  assert.equal(h.record({ status: "unavailable", http: 503 }), false);
+  assert.equal(h.record({ status: "unavailable", http: 401 }), true);
+  t += 30 * 60_000;
+  assert.equal(h.record({ status: "unavailable", http: 401 }), false);
+  t += 31 * 60_000;
+  assert.equal(h.record({ status: "unavailable", http: 401 }), true);
+  assert.equal(h.record({ status: "denied" }), false);
+});
+
+test("401 vom Hub wird als Ausfall mit Statuscode gemeldet (Login bleibt fail closed)", async () => {
+  const r = await queryHubAccess(cfg, { oid: "o" }, reply(401, {}) as never);
+  assert.deepEqual(r, { status: "unavailable", http: 401 });
+  assert.deepEqual(decideLogin(r), { ok: false, reason: "hub_unavailable" });
+});
+
+test("Sitzungsprüfung nutzt die Obergrenze: bei Stillstand wird sofort nachgefragt, bei weiterem Schweigen enden die Sitzungen", () => {
+  const session = readFileSync(new URL("../../src/lib/session.ts", import.meta.url), "utf8");
+  assert.ok(/due \|\| hubIsStale\(\)/.test(session));
+  const svc = readFileSync(new URL("../../src/services/hub-auth.ts", import.meta.url), "utf8");
+  assert.ok(/status === "unavailable" && hubHealth\(cfg\)\.isStale\(\)/.test(svc) && svc.includes("session.deleteMany"));
 });

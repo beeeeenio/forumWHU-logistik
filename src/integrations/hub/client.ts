@@ -2,7 +2,8 @@
 // Reine Logik ohne Datenbank und ohne server-only, damit sie mit injiziertem fetch getestet werden kann.
 // Es wird nie der Schlüssel oder eine Antwort des Hubs geloggt.
 
-export type HubConfig = { url: string; toolKey: string; apiKey: string };
+export type HubConfig = { url: string; toolKey: string; apiKey: string; /** Längste Zeit ohne erfolgreiche Hub-Antwort, danach Zugriff verweigert (fail closed). */ maxStaleMs: number };
+export const DEFAULT_MAX_STALE_MINUTES = 60;
 export type LocalRole = "ADMIN" | "MEMBER" | "VIEWER";
 
 export const HUB_TIMEOUT_MS = 3000;
@@ -14,7 +15,9 @@ export function hubConfigFrom(e: Record<string, string | undefined>): HubConfig 
   const toolKey = e.HUB_TOOL_KEY?.trim();
   const apiKey = e.HUB_API_KEY?.trim();
   if (!url || !toolKey || !apiKey) return null;
-  return { url, toolKey, apiKey };
+  const mins = Number(e.HUB_MAX_STALE_MINUTES);
+  const maxStaleMs = (Number.isFinite(mins) && mins >= 1 && mins <= 10080 ? Math.floor(mins) : DEFAULT_MAX_STALE_MINUTES) * 60_000;
+  return { url, toolKey, apiKey, maxStaleMs };
 }
 
 /** Rollenschlüssel des Hubs sind exakt die lokalen Rollen. Unbekannte Rolle = kein Zugang (fail closed). */
@@ -25,7 +28,7 @@ export function mapHubRole(role: unknown): LocalRole | null {
 export type HubResult =
   | { status: "granted"; role: LocalRole; permissions: string[] | null; email: string | null; displayName: string | null }
   | { status: "denied" }
-  | { status: "unavailable" };
+  | { status: "unavailable"; http?: number };
 
 type FetchLike = (url: string, init: { headers: Record<string, string>; signal: AbortSignal; cache: "no-store" }) => Promise<{ ok: boolean; status: number; json(): Promise<unknown> }>;
 
@@ -38,7 +41,7 @@ export async function queryHubAccess(cfg: HubConfig, who: { oid?: string | null;
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetchImpl(`${cfg.url}/api/v1/access?${q}`, { headers: { Authorization: `Bearer ${cfg.apiKey}` }, signal: ctrl.signal, cache: "no-store" });
-    if (!res.ok) return { status: "unavailable" }; // u. a. 401 (falscher Schlüssel), 429, 5xx
+    if (!res.ok) return { status: "unavailable", http: res.status }; // u. a. 401 (falscher Schlüssel), 429, 5xx
     const body = (await res.json()) as { hasAccess?: unknown; role?: unknown; permissions?: unknown; user?: { email?: unknown; displayName?: unknown } } | null;
     if (!body || typeof body.hasAccess !== "boolean") return { status: "unavailable" };
     if (!body.hasAccess) return { status: "denied" };
@@ -87,3 +90,22 @@ export const HUB_MANAGED_MESSAGE = "Personen und Rechte werden im Hub verwaltet.
 export function hubOrigin(url: string): string | null {
   try { return new URL(url).origin; } catch { return null; }
 }
+
+/**
+ * Zustand der Hub-Verbindung (pro Prozess, kein Speicher in der Datenbank; ein Neustart zählt als frischer Stand).
+ * "Erfolgreich" = der Hub hat eine gültige Antwort gegeben (Zugang ja oder nein). Danach gilt der letzte Stand höchstens maxStaleMs.
+ */
+export function createHubHealth(now: () => number, maxStaleMs: number, alertEveryMs = 3_600_000) {
+  let lastOkAt = now();
+  let lastAlertAt = -Infinity;
+  return {
+    /** Ergebnis einer Hub-Abfrage verbuchen. Gibt true zurück, wenn jetzt eine 401-Meldung fällig ist (höchstens einmal je alertEveryMs). */
+    record(r: HubResult): boolean {
+      if (r.status !== "unavailable") { lastOkAt = now(); return false; }
+      if (r.http === 401 && now() - lastAlertAt >= alertEveryMs) { lastAlertAt = now(); return true; }
+      return false;
+    },
+    isStale: (): boolean => now() - lastOkAt > maxStaleMs,
+  };
+}
+export type HubHealth = ReturnType<typeof createHubHealth>;

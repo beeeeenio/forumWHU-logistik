@@ -23,6 +23,9 @@ Die Logistik hat zusätzlich zu den Rollen sehr feine Einzelrechte (Muster `<ber
 - Besonderheiten: Die Buchungsmaske prüft je Zeile Art, neuen Artikel (`articles.create`), anderen Zeitpunkt (`movements.backdate`) und "Trotzdem buchen" (`movements.force`). Ein neuer Lieferant entsteht beim Eingang automatisch (gehört zu `movements.receive`). Importe prüfen das Recht je Importart.
 - Einführung: Zuerst Migration `20261201000000_hub_permissions` auf dem Server einspielen (`npm run db:migrate`, additiv, nur eine neue leere Spalte), dann die App, dann im Hub den Katalog aus `docs/hub-katalog.json` einspielen und Rechte vergeben. Vor dem Einspielen der Migration darf die neue App nicht laufen (die Spalte fehlt sonst).
 
+## Hub-Ausfall: harte Obergrenze
+`HUB_MAX_STALE_MINUTES` (Standard 60): Gab es so lange keine gültige Hub-Antwort (Zugang ja oder nein), werden hub-verwaltete Sitzungen beendet (fail closed). Bei jeder Anfrage nach Ablauf der Frist wird zuerst neu gefragt; antwortet der Hub, geht es normal weiter. Der Benutzer wird dabei nicht gesperrt, ein neuer Login klappt wieder, sobald der Hub antwortet. Neue Logins sind bei Hub-Ausfall immer gesperrt. Der Zeitstempel liegt nur im Prozess (keine Migration); ein Neustart zählt als frischer Stand. Bei HTTP 401 vom Hub (Schlüssel abgelehnt oder getauscht) gibt es höchstens einmal pro Stunde eine Logzeile und den Protokolleintrag `hub.unauthorized` (ohne Geheimnisse).
+
 ## Rollenmapping
 Die Hub-Rollenschlüssel sind exakt die lokalen Rollen: `ADMIN`, `MEMBER`, `VIEWER` (Enum `UserRole`). Unbekannte Rollen gelten als kein Zugang. Der Hub kennt nur Rollen, keine Einzelrechte.
 

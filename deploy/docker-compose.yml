@@ -20,6 +20,7 @@ x-app-env: &app-env
   HUB_URL: ${HUB_URL:-}
   HUB_TOOL_KEY: ${HUB_TOOL_KEY:-}
   HUB_API_KEY: ${HUB_API_KEY:-}
+  HUB_MAX_STALE_MINUTES: ${HUB_MAX_STALE_MINUTES:-60}   # länger ohne Hub-Antwort = Sitzungen enden (fail closed)
 
 services:
   db:

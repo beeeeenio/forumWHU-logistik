@@ -8,7 +8,7 @@ import { hashSecret, randomToken } from "./crypto";
 import { clientIp } from "./client-ip";
 import { env, hubConfig } from "./env";
 import { hasAnyPermission, hasPermission, type PermissionKey } from "./permissions";
-import { resyncSessionUser } from "@/services/hub-auth";
+import { hubIsStale, resyncSessionUser } from "@/services/hub-auth";
 
 /**
  * Serverseitige Sitzungen: zufälliges 256-Bit-Token im HttpOnly-Cookie, in der DB nur sein HMAC.
@@ -53,11 +53,15 @@ export async function sessionFromToken(token: string | undefined | null): Promis
   const session = await prisma.session.findUnique({ where: { tokenHash: hashSecret(token) }, include: { user: true } });
   if (!session || session.expiresAt < new Date() || session.user.status !== "ACTIVE") return null;
   let user = session.user;
-  if (Date.now() - session.lastSeenAt.getTime() > TOUCH_INTERVAL_MS) {
-    // Hub aktiv: Zugang und Rolle alle ~5 Minuten nachsynchronisieren (Hub nicht erreichbar = letzter Stand bleibt)
+  const due = Date.now() - session.lastSeenAt.getTime() > TOUCH_INTERVAL_MS;
+  // Hub aktiv: alle ~5 Minuten nachsynchronisieren; war der Hub zu lange stumm (HUB_MAX_STALE_MINUTES), sofort und bei jeder Anfrage erneut
+  // fragen. Antwortet er weiter nicht, wird die Sitzung beendet (fail closed); kurze Ausfälle lassen den letzten Stand gelten.
+  if (due || hubIsStale()) {
     const synced = await resyncSessionUser(user).catch(() => user);
     if (!synced) return null;
     user = synced;
+  }
+  if (due) {
     const now = new Date();
     await prisma.session.update({ where: { id: session.id }, data: { lastSeenAt: now, user: { update: { lastSeenAt: now } } } }).catch(() => undefined);
   }
