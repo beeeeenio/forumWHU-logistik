@@ -4,6 +4,7 @@ import type { User } from "@/generated/prisma/client";
 import type { StockState } from "@/lib/domain/rules";
 import { validQuantity } from "@/lib/domain/rules";
 import { audit } from "./audit";
+import { currentEventId } from "./events";
 import { BookingRollback, bookInTx, isRetryable, type BookResult } from "./movements";
 
 export interface PlanInput {
@@ -33,7 +34,7 @@ export async function createPlan(user: User, p: PlanInput): Promise<PlanResult> 
   if (p.state === "EMPTY" && !article.returnable) return { ok: false, error: "Dieser Artikel hat kein Leergut." };
   if (p.state === "EMPTY" && !p.fromLocationId) return { ok: false, error: "Leergut kann nur aus einem Ort heraus geplant werden – bitte den Quellort wählen." };
   const plan = await prisma.plan.create({
-    data: { ...p, phase: p.phase?.trim() || null, note: p.note?.trim() || null, createdById: user.id },
+    data: { ...p, eventId: await currentEventId(), phase: p.phase?.trim() || null, note: p.note?.trim() || null, createdById: user.id },
   });
   await audit("plan.create", { userId: user.id, entity: "plan", entityId: plan.id }, prisma);
   return { ok: true, id: plan.id };

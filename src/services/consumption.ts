@@ -25,7 +25,7 @@ export function dayRange(from: string, to: string, max = 62): string[] {
 export { addDay };
 
 /** Verbrauch je Kalendertag (Berliner Zeit) und Artikel. „Verbrauch“ = Verbraucht (+ optional Abgang); stornierte Buchungen zählen nicht. */
-export async function getConsumption(fromYmd: string, toYmd: string, includeWriteOff: boolean): Promise<Consumption> {
+export async function getConsumption(fromYmd: string, toYmd: string, includeWriteOff: boolean, eventId?: string | "none"): Promise<Consumption> {
   const days = dayRange(fromYmd, toYmd);
   if (!days.length) return { days, rows: [], byUnit: [], peak: null };
   const start = fromBerlinInput(`${days[0]}T00:00`)!;
@@ -34,7 +34,7 @@ export async function getConsumption(fromYmd: string, toYmd: string, includeWrit
   const data = await prisma.$queryRaw<{ day: string; article_id: string; kind: string; qty: number }[]>(Prisma.sql`
     select to_char((occurred_at at time zone 'UTC') at time zone 'Europe/Berlin', 'YYYY-MM-DD') as day, article_id, kind::text as kind, sum(quantity)::int as qty
     from movements
-    where voided_at is null and occurred_at >= ${start} and occurred_at < ${end} and kind::text in ('CONSUME','WRITE_OFF','RECEIPT','RETURN')
+    where voided_at is null ${eventId === undefined ? Prisma.empty : eventId === "none" ? Prisma.sql`and event_id is null` : Prisma.sql`and event_id = ${eventId}::uuid`} and occurred_at >= ${start} and occurred_at < ${end} and kind::text in ('CONSUME','WRITE_OFF','RECEIPT','RETURN')
     group by 1, 2, 3`);
   const articles = await prisma.article.findMany({ where: { id: { in: [...new Set(data.map((d) => d.article_id))] } } });
   const byId = new Map(articles.map((a) => [a.id, a]));

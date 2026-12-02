@@ -136,7 +136,7 @@ export async function getArticleOverview(articleId: string) {
 
 // ── Journal ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export interface JournalFilter {
-  articleId?: string; locationId?: string; kind?: string; userId?: string; from?: Date | null; to?: Date | null; includeVoided?: boolean; page?: number; pageSize?: number;
+  articleId?: string; locationId?: string; kind?: string; userId?: string; eventId?: string | "none"; from?: Date | null; to?: Date | null; includeVoided?: boolean; page?: number; pageSize?: number;
 }
 
 export function journalWhere(f: JournalFilter, locations: Location[]): Prisma.MovementWhereInput {
@@ -145,6 +145,7 @@ export function journalWhere(f: JournalFilter, locations: Location[]): Prisma.Mo
   if (f.locationId) { const ids = descendantIds(locations, f.locationId); where.OR = [{ fromLocationId: { in: ids } }, { toLocationId: { in: ids } }]; }
   if (f.kind) where.kind = f.kind as never;
   if (f.userId) where.createdById = f.userId;
+  if (f.eventId) where.eventId = f.eventId === "none" ? null : f.eventId;
   if (f.from || f.to) where.occurredAt = { ...(f.from ? { gte: f.from } : {}), ...(f.to ? { lt: f.to } : {}) };
   if (!f.includeVoided) where.voidedAt = null;
   return where;

@@ -5,6 +5,7 @@ import type { User } from "@/generated/prisma/client";
 import { adjustTo, resolveMovement, KIND_LABEL, STATE_LABEL, type MovementKind, type Place, type StockState } from "@/lib/domain/rules";
 import { fmtQty } from "@/lib/format";
 import { audit } from "./audit";
+import { currentEventId } from "./events";
 import { stockAt, stockRows } from "./stock";
 
 export interface BookInput {
@@ -141,6 +142,7 @@ async function bookOne(tx: Tx, user: User, input: BookInput, batchId: string | n
       createdById: user.id,
       requestKey,
       requestIndex: requestKey ? index : null,
+      eventId: await currentEventId(tx), // Zuordnung zum aktuellen Event (oder keins); der Bestand zählt trotzdem alles
     },
   });
   return { id: m.id, warnings };

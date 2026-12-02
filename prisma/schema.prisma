@@ -87,6 +87,7 @@ model User {
   plans          Plan[]
   auditEvents    AuditEvent[]
   importDrafts   ImportDraft[]
+  wipeTokens     WipeToken[]
 
   @@map("users")
 }
@@ -226,7 +227,10 @@ model Movement {
   /// Kennung der Erfassung (vom Formular erzeugt): dieselbe Kennung bucht nie zweimal (Doppeltipp, Wiederholung nach Funkloch)
   requestKey     String?       @map("request_key")
   requestIndex   Int?          @map("request_index")
+  /// Event, in dem gebucht wurde (nur Zuordnung/Filter; der Bestand rechnet immer über ALLE Buchungen). null = ohne Event.
+  eventId        String?       @map("event_id") @db.Uuid
 
+  event        Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
   article      Article   @relation(fields: [articleId], references: [id], onDelete: Restrict)
   fromLocation Location? @relation("MovementFrom", fields: [fromLocationId], references: [id], onDelete: Restrict)
   toLocation   Location? @relation("MovementTo", fields: [toLocationId], references: [id], onDelete: Restrict)
@@ -241,6 +245,7 @@ model Movement {
   @@index([toLocationId])
   @@index([occurredAt])
   @@index([batchId])
+  @@index([eventId])
   @@unique([requestKey, requestIndex])
   @@map("movements")
 }
@@ -280,7 +285,9 @@ model Plan {
   createdById    String     @map("created_by_id") @db.Uuid
   createdAt      DateTime   @default(now()) @map("created_at")
   updatedAt      DateTime   @updatedAt @map("updated_at")
+  eventId        String?    @map("event_id") @db.Uuid
 
+  event        Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
   article      Article   @relation(fields: [articleId], references: [id], onDelete: Restrict)
   fromLocation Location? @relation("PlanFrom", fields: [fromLocationId], references: [id], onDelete: Restrict)
   toLocation   Location  @relation("PlanTo", fields: [toLocationId], references: [id], onDelete: Restrict)
@@ -288,6 +295,7 @@ model Plan {
   doneMovement Movement? @relation("PlanMovement", fields: [doneMovementId], references: [id], onDelete: SetNull)
 
   @@index([status, dueAt])
+  @@index([eventId])
   @@map("plans")
 }
 
@@ -306,4 +314,37 @@ model ImportDraft {
   @@index([userId])
   @@index([createdAt])
   @@map("import_drafts")
+}
+
+/// Kongress/Veranstaltung. Nur zum Zuordnen und Filtern von Buchungen und Plänen: Der Bestand wird immer aus ALLEN Bewegungen berechnet.
+/// Höchstens ein Event ist „aktuell“ (active, per Teil-Index in der Migration erzwungen); neue Buchungen und Pläne bekommen es automatisch.
+model Event {
+  id         String    @id @default(uuid(7)) @db.Uuid
+  name       String
+  startsOn   DateTime? @map("starts_on") @db.Date
+  endsOn     DateTime? @map("ends_on") @db.Date
+  active     Boolean   @default(false)
+  archivedAt DateTime? @map("archived_at")
+  createdAt  DateTime  @default(now()) @map("created_at")
+
+  movements Movement[]
+  plans     Plan[]
+
+  @@map("events")
+}
+
+/// Einmal-Freigabe für „Alles leeren“: erst nach readyAt (serverseitiger Countdown) und vor expiresAt ausführbar, nur einmal, nur von der auslösenden Person.
+model WipeToken {
+  id          String    @id @default(uuid(7)) @db.Uuid
+  userId      String    @map("user_id") @db.Uuid
+  createdAt   DateTime  @default(now()) @map("created_at")
+  readyAt     DateTime  @map("ready_at")
+  expiresAt   DateTime  @map("expires_at")
+  usedAt      DateTime? @map("used_at")
+  cancelledAt DateTime? @map("cancelled_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("wipe_tokens")
 }

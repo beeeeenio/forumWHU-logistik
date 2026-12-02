@@ -1,4 +1,5 @@
 import { MOVEMENT_KINDS } from "./domain/rules";
+import { parseEventParam } from "./event-filter";
 import { fromBerlinInput } from "./time";
 import type { JournalFilter } from "@/services/reports";
 
@@ -22,6 +23,7 @@ export function parseJournalFilter(sp: SP): JournalFilter & { fromStr: string; t
     locationId: locationId && UUID.test(locationId) ? locationId : undefined,
     kind: kind && (MOVEMENT_KINDS as string[]).includes(kind) ? kind : undefined,
     userId: userId && UUID.test(userId) ? userId : undefined,
+    eventId: parseEventParam(sp.event),
     from,
     to,
     includeVoided: one(sp.voided) === "1",

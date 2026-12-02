@@ -8,7 +8,7 @@ const { prisma } = await import("../../src/db/prisma.ts");
 export { prisma };
 
 export async function reset() {
-  await prisma.$executeRawUnsafe('TRUNCATE "plans", "movements", "articles", "suppliers", "locations", "audit_events", "sessions", "users" RESTART IDENTITY CASCADE');
+  await prisma.$executeRawUnsafe('TRUNCATE "wipe_tokens", "events", "import_drafts", "plans", "movements", "articles", "suppliers", "locations", "audit_events", "sessions", "users" RESTART IDENTITY CASCADE');
 }
 
 export async function seed() {
